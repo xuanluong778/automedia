@@ -14,12 +14,13 @@ export function getFlowQueues() {
         removeOnFail: { age: 604800, count: 5000 },
       },
     };
+    // BullMQ >=5 disallows ':' in queue names
     caches = {
-      prompt: new Queue('flow:prompt', { connection, ...defaults }),
-      storyboard: new Queue('flow:storyboard', { connection, ...defaults }),
-      image: new Queue('flow:image', { connection, ...defaults }),
-      video: new Queue('flow:video', { connection, ...defaults }),
-      merge: new Queue('flow:merge', { connection, ...defaults }),
+      prompt: new Queue('flow-prompt', { connection, ...defaults }),
+      storyboard: new Queue('flow-storyboard', { connection, ...defaults }),
+      image: new Queue('flow-image', { connection, ...defaults }),
+      video: new Queue('flow-video', { connection, ...defaults }),
+      merge: new Queue('flow-merge', { connection, ...defaults }),
     };
   }
   return caches;

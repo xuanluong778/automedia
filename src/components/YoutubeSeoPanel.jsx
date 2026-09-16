@@ -30,8 +30,8 @@ const YT_EXT_TOOLS = {
   metadata: 'https://mattw.io/youtube-metadata/',
 };
 
-const SEO_CANVA_THUMB_URL = 'https://canva.link/qzrdg54hzetu54m';
-const SEO_BELL_ASSETS_URL = 'https://drive.google.com/drive/folders/1YB-ZVnEqa_pyljuAOWglhh2RbbUeWQME';
+const SEO_CANVA_THUMB_URL = '/go/seo-canva-thumb';
+const SEO_BELL_ASSETS_URL = '/go/seo-bell';
 
 function SeoResourceDownloadLinks({ className = '' }) {
   return (
@@ -719,7 +719,7 @@ export default function YoutubeSeoPanel({ hasGeminiKey, hasOpenAiKey }) {
                         className="tw-w-full tw-rounded-xl tw-border tw-border-slate-600/90 tw-bg-[#2a2d33] tw-px-3 tw-py-2.5 tw-text-sm tw-text-slate-100 placeholder:tw-text-slate-500 focus:tw-border-slate-500"
                         value={seo.logoText}
                         onChange={(e) => seo.setLogoText(e.target.value)}
-                        placeholder="VD: VEO3PRO"
+                        placeholder="VD: AutoMedia"
                       />
                     </label>
                     <div className="tw-grid tw-gap-2 sm:tw-grid-cols-2">

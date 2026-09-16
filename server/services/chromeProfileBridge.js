@@ -1,12 +1,12 @@
 /**
- * Bat du phong (menu ⋮) — cùng logic profile với VEO3 Launcher: C:\VEO3PRO\ChromeProfiles
+ * Bat du phong (menu ⋮) — cùng logic profile với AutoMedia Launcher: C:\AUTOMEDIA\ChromeProfiles
  */
 
 export function buildChromeProtocolSetupBat() {
   return [
     '@echo off',
-    'echo VEO3 Launcher da chuyen sang goi ZIP.',
-    'echo Tai VEO3_Launcher_Setup.zip tu https://marketingautoaz.com va chay install.bat',
+    'echo AutoMedia Launcher da chuyen sang goi ZIP.',
+    'echo Tai AutoMedia_Launcher_Setup.zip tu https://automedia.vn va chay install.bat',
     'pause',
     '',
   ].join('\r\n');
@@ -20,7 +20,7 @@ export function buildChromeOpenProfileBat(profileSlug) {
   return [
     '@echo off',
     'setlocal',
-    `set "USER_DATA=C:\\VEO3PRO\\ChromeProfiles\\${safe}"`,
+    `set "USER_DATA=C:\\AUTOMEDIA\\ChromeProfiles\\${safe}"`,
     'if not exist "%USER_DATA%" mkdir "%USER_DATA%"',
     'set "CHROME_EXE="',
     'if exist "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" set "CHROME_EXE=%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"',

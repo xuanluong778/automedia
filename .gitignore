@@ -1,14 +1,32 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 *.log
 .DS_Store
-data/flow-jobs/
-data/users.json
-data/*.sqlite
-data/*.sqlite-wal
-data/*.sqlite-shm
-data/ultra-downloads/
-data/vbee-preview-cache/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+*.pyo
+
+# Runtime / local data (never commit DB, jobs, media, secrets)
+data/
+!data/.gitkeep
+backups/
+tmp/
+/tmp/
+
+# Packaging / build artifacts
 dist-packaging/
 veo3pro/
+desktop/node_modules/
+desktop/release/
+desktop/dist/
+desktop-updates/
+downloads/*.exe
+downloads/*.exe.blockmap
+
+# Local Docker auth (never commit)
+.docker/

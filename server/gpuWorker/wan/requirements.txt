@@ -1,0 +1,8 @@
+# Install on GPU host only (NOT on AutoMedia VPS web).
+# Official Wan2.2: https://github.com/Wan-Video/Wan2.2
+# Weights: huggingface-cli download Wan-AI/Wan2.2-TI2V-5B --local-dir ./Wan2.2-TI2V-5B
+#
+# torch>=2.4.0 with CUDA matching your driver
+torch>=2.4.0
+huggingface_hub>=0.23.0
+# Then: pip install -r requirements.txt inside the Wan2.2 repo clone.

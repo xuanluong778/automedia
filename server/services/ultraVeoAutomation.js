@@ -348,7 +348,7 @@ export async function runUltraVeoAutomation({
 
   const slug = safeSlug(profileSlug);
   if (!slug) throw new Error('Thiếu profileSlug.');
-  const userDataDir = path.join(os.homedir(), 'Veo3Pro-ChromeProfiles', slug);
+  const userDataDir = path.join(os.homedir(), 'AutoMedia-ChromeProfiles', slug);
   ensureDir(userDataDir);
 
   const downloadsPath = ensureDir(path.join(outDir, safeSlug(userId), slug));

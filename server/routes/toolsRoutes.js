@@ -58,7 +58,7 @@ function sanitizeProfileName(raw) {
 function buildChromePortableBat(profileSlug) {
   // Create a separate user-data-dir so Chrome data is isolated.
   // Use a stable folder under user profile so it persists across runs.
-  const dir = `%USERPROFILE%\\Veo3Pro-ChromeProfiles\\${profileSlug}`;
+  const dir = `%USERPROFILE%\\AutoMedia-ChromeProfiles\\${profileSlug}`;
   return [
     '@echo off',
     'setlocal',
@@ -121,13 +121,13 @@ function ensureProxyAuthExtension(profileSlug, proxyUrl) {
 
   const scheme = String(u.protocol || '').toLowerCase() === 'https:' ? 'https' : 'http';
 
-  const extDir = path.join(os.homedir(), 'Veo3Pro-ChromeProfiles', '_extensions', profileSlug, 'proxy-auth');
+  const extDir = path.join(os.homedir(), 'AutoMedia-ChromeProfiles', '_extensions', profileSlug, 'proxy-auth');
   fs.mkdirSync(extDir, { recursive: true });
 
   const manifest = {
     // MV3 is required on modern Chrome builds (MV2 often blocked).
     manifest_version: 3,
-    name: 'Veo3Pro Proxy Auth',
+    name: 'AutoMedia Proxy Auth',
     version: '1.0.0',
     permissions: ['proxy', 'storage', 'webRequest', 'webRequestAuthProvider'],
     host_permissions: ['<all_urls>'],
@@ -178,7 +178,7 @@ async function openChromePortableProfile(profileSlug, proxyUrl = '') {
     err.code = 'PLATFORM_UNSUPPORTED';
     throw err;
   }
-  const profileDir = path.join(os.homedir(), 'Veo3Pro-ChromeProfiles', profileSlug);
+  const profileDir = path.join(os.homedir(), 'AutoMedia-ChromeProfiles', profileSlug);
   fs.mkdirSync(profileDir, { recursive: true });
   const chromeExe = resolveChromeExe();
   // IMPORTANT: use spawn(chromeExe, args[]) directly.
@@ -265,7 +265,7 @@ export function createToolsRouter() {
       if (!slug) return res.status(400).json({ error: 'Nhập tên profile.' });
       const bat = buildChromePortableBat(slug);
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="Veo3Pro_ChromeProfile_${slug}.bat"`);
+      res.setHeader('Content-Disposition', `attachment; filename="AutoMedia_ChromeProfile_${slug}.bat"`);
       res.send(bat);
     } catch (e) {
       res.status(500).json({ error: e.message || 'Không tạo được file mở Chrome profile.' });

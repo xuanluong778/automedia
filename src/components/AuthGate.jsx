@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   loginRequest,
   registerRequest,
@@ -7,6 +7,12 @@ import {
   requestOtpEmail,
   verifyOtpLogin,
 } from '../authClient.js';
+import DesktopDownloadButton from './DesktopDownloadButton.jsx';
+import DesktopUpdateBadge from './DesktopUpdateBadge.jsx';
+import DesktopUpdateBanner from './DesktopUpdateBanner.jsx';
+import AuthGateForm from './AuthGateForm.jsx';
+import PricingPage from './PricingPage.jsx';
+import { DESKTOP_PLATFORM_HINT, DESKTOP_VERSION_LABEL, isAutoMediaDesktopApp } from '../desktopDownload.js';
 
 function mapOAuthErr(code) {
   switch (code) {
@@ -26,7 +32,21 @@ function replaceQuery(mutator) {
   window.history.replaceState({}, '', q ? `${window.location.pathname}?${q}` : window.location.pathname);
 }
 
+function readAuthView() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const v = params.get('view');
+    if (v === 'pricing' || v === 'bang-gia') return 'pricing';
+  } catch {
+    /* ignore */
+  }
+  if (typeof window !== 'undefined' && window.location.hash.includes('pricing')) return 'pricing';
+  return 'auth';
+}
+
 export default function AuthGate({ onLoggedIn }) {
+  const isDesktop = isAutoMediaDesktopApp();
+  const [view, setView] = useState(() => (isDesktop ? 'auth' : readAuthView()));
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +58,8 @@ export default function AuthGate({ onLoggedIn }) {
   const [otpCode, setOtpCode] = useState('');
   /** Sau OTP đúng (chưa có tài khoản): ticket + email khớp để hoàn tất «Tạo tài khoản». */
   const [signupGate, setSignupGate] = useState(null);
+  const [desktopVersion, setDesktopVersion] = useState('');
+  const authPanelRef = useRef(null);
 
   useEffect(() => {
     if (!signupGate) return;
@@ -49,6 +71,16 @@ export default function AuthGate({ onLoggedIn }) {
       .then((c) => setGoogleReady(Boolean(c.googleOAuthEnabled)))
       .catch(() => setGoogleReady(false));
   }, []);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    window.electronAPI
+      ?.getInfo?.()
+      .then((info) => {
+        if (info?.version) setDesktopVersion(String(info.version));
+      })
+      .catch(() => {});
+  }, [isDesktop]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -78,6 +110,23 @@ export default function AuthGate({ onLoggedIn }) {
     return undefined;
   }, [onLoggedIn]);
 
+  const goPricing = () => {
+    setView('pricing');
+    replaceQuery((p) => {
+      p.set('view', 'pricing');
+    });
+  };
+
+  const goAuth = () => {
+    setView('auth');
+    replaceQuery((p) => {
+      p.delete('view');
+    });
+    requestAnimationFrame(() => {
+      authPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setError('');
@@ -89,6 +138,11 @@ export default function AuthGate({ onLoggedIn }) {
         await registerRequest(email.trim(), password, signupGate?.ticket);
       }
       setSignupGate(null);
+      try {
+        sessionStorage.setItem('veo3pro_nav', JSON.stringify({ section: 'service-plans', tab: 'form' }));
+      } catch {
+        /* ignore */
+      }
       onLoggedIn();
     } catch (err) {
       setError(err.message || 'Lỗi');
@@ -97,161 +151,139 @@ export default function AuthGate({ onLoggedIn }) {
     }
   };
 
-  return (
-    <div className="auth-gate-shell">
-      <div className="panel" style={{ width: 'min(420px, 100%)', maxWidth: '100%' }}>
-        <h2 style={{ marginTop: 0 }}>Đăng nhập Veo3 Pro</h2>
-        <p className="hint" style={{ marginTop: 0 }}>
-          Bạn cần tài khoản để gọi Flow và Veo. Cookie phiên đăng nhập được lưu an toàn (httpOnly).
-        </p>
+  const formProps = {
+    mode,
+    setMode,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    busy,
+    error,
+    googleReady,
+    otpHint,
+    setOtpHint,
+    otpCode,
+    setOtpCode,
+    signupGate,
+    setSignupGate,
+    setError,
+    setBusy,
+    onLoggedIn,
+    submit,
+    requestOtpEmail,
+    verifyOtpLogin,
+  };
 
-        <div className="panel-tabs" style={{ marginBottom: '1rem' }}>
+  // ——— Electron Desktop: no download CTA / marketing hero ———
+  if (isDesktop) {
+    return (
+      <div className="auth-gate-shell auth-gate-shell--desktop">
+        <header className="desktop-auth-topbar">
+          <div className="desktop-auth-topbar-brand">
+            <span className="desktop-app-chrome-logo" aria-hidden="true">
+              A
+            </span>
+            <div className="desktop-app-chrome-titles">
+              <strong>AutoMedia</strong>
+              <span>AutoMedia Desktop</span>
+            </div>
+          </div>
+          <div className="desktop-auth-topbar-actions">
+            <DesktopUpdateBadge />
+            {desktopVersion ? <span className="desktop-app-chrome-ver">v{desktopVersion}</span> : null}
+          </div>
+        </header>
+
+        <DesktopUpdateBanner />
+
+        <div className="desktop-auth-stage">
+          <div className="desktop-auth-grid">
+            <section className="desktop-auth-brand" aria-label="AutoMedia Desktop">
+              <p className="desktop-auth-eyebrow">AutoMedia Desktop</p>
+              <h1 className="desktop-auth-title">Tạo video AI với Google Veo</h1>
+              <ul className="desktop-auth-benefits">
+                <li>Đồng bộ tài khoản với automedia.vn</li>
+                <li>Lưu video trực tiếp vào máy tính</li>
+                <li>Hỗ trợ ổ D:/E:</li>
+                <li>Tự động cập nhật phiên bản mới</li>
+              </ul>
+            </section>
+
+            <div className="panel desktop-auth-card">
+              <h2 className="desktop-auth-card-title">{mode === 'login' ? 'Đăng nhập AutoMedia' : 'Tạo tài khoản AutoMedia'}</h2>
+              <AuthGateForm {...formProps} variant="desktop" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ——— Browser web: keep marketing download CTAs ———
+  return (
+    <div className="auth-gate-shell auth-gate-shell--marketing">
+      <header className="auth-topbar">
+        <div className="auth-topbar-brand">
+          <span className="auth-topbar-mark">AutoMedia</span>
+          <span className="auth-topbar-sub">Tạo video AI</span>
+        </div>
+        <div className="auth-topbar-nav">
           <button
             type="button"
-            className={`tab ${mode === 'login' ? 'active' : ''}`}
-            onClick={() => {
-              setMode('login');
-              setOtpHint('');
-              setOtpCode('');
-              setSignupGate(null);
-            }}
+            className={`auth-topbar-link ${view === 'pricing' ? 'is-active' : ''}`}
+            onClick={goPricing}
+          >
+            Bảng giá
+          </button>
+          <button
+            type="button"
+            className={`auth-topbar-link ${view === 'auth' ? 'is-active' : ''}`}
+            onClick={goAuth}
           >
             Đăng nhập
           </button>
-          <button type="button" className={`tab ${mode === 'register' ? 'active' : ''}`} onClick={() => setMode('register')}>
-            Đăng ký
-          </button>
+          <DesktopDownloadButton variant="header" />
         </div>
+      </header>
 
-        <form onSubmit={submit}>
-          <div className="field">
-            <label>Email</label>
-            <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      {view === 'pricing' ? (
+        <div className="auth-pricing-wrap">
+          <PricingPage
+            isAuthenticated={false}
+            embedMode="auth"
+            onAuthCta={({ mode: m }) => {
+              setMode(m === 'register' ? 'register' : 'login');
+              goAuth();
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          <section className="auth-hero" aria-label="Tải AutoMedia Desktop">
+            <p className="auth-hero-eyebrow">AutoMedia Desktop</p>
+            <h1 className="auth-hero-title">Tạo video AI nhanh hơn trên Windows</h1>
+            <p className="auth-hero-lead">
+              Ứng dụng desktop đồng bộ với tài khoản web — lưu video trực tiếp vào thư mục bạn chọn.
+            </p>
+            <DesktopDownloadButton variant="hero" />
+          </section>
+
+          <div
+            ref={authPanelRef}
+            className="panel auth-gate-panel"
+          >
+            <h2 style={{ marginTop: 0 }}>Đăng nhập AutoMedia</h2>
+            <p className="hint" style={{ marginTop: 0 }}>
+              Bạn cần tài khoản để gọi Flow và Veo. Cookie phiên đăng nhập được lưu an toàn (httpOnly).
+            </p>
+            <p className="hint auth-gate-desktop-hint">
+              {DESKTOP_PLATFORM_HINT} · Phiên bản {DESKTOP_VERSION_LABEL}
+            </p>
+            <AuthGateForm {...formProps} variant="web" />
           </div>
-          <div className="field">
-            <label>Mật khẩu {mode === 'register' && '(tối thiểu 8 ký tự)'}</label>
-            <input
-              className="input"
-              type="password"
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={mode === 'register' ? 8 : undefined}
-            />
-          </div>
-          {error && (
-            <div className="hint" style={{ color: 'var(--danger, #c0392b)', marginBottom: '0.75rem' }}>
-              {error}
-            </div>
-          )}
-
-          <div className="auth-gate-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
-            </button>
-
-            {googleReady === null && (
-              <button type="button" className="btn btn-secondary" disabled>
-                Đang kiểm tra Google…
-              </button>
-            )}
-            {googleReady === true && (
-              <a href="/api/auth/google" className="btn btn-secondary">
-                Đăng nhập với Google
-              </a>
-            )}
-            {googleReady === false && (
-              <button type="button" className="btn btn-secondary" style={{ opacity: 0.72 }} disabled title="Cấu hình GOOGLE_CLIENT_ID trong .env">
-                Đăng nhập với Google
-              </button>
-            )}
-          </div>
-
-          {mode === 'register' && (
-            <div className="auth-gate-otp-register">
-              <div className="auth-gate-otp-row">
-                <button
-                  type="button"
-                  className="auth-otp-link"
-                  disabled={busy}
-                  onClick={async () => {
-                    setOtpHint('');
-                    setSignupGate(null);
-                    if (!email.trim()) {
-                      setError('Nhập email ở trên trước khi nhận mã OTP.');
-                      return;
-                    }
-                    setError('');
-                    setBusy(true);
-                    try {
-                      const data = await requestOtpEmail(email.trim());
-                      setOtpHint(data.message || 'Đã xử lý yêu cầu OTP.');
-                    } catch (err) {
-                      setError(err.message || 'Không gửi được mã OTP.');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Bấm nhận mã OTP
-                </button>
-                {otpHint && (
-                  <p className="hint" style={{ marginTop: '0.45rem', marginBottom: 0 }}>
-                    {otpHint}
-                  </p>
-                )}
-              </div>
-
-              <div className="auth-gate-otp-field field">
-                <label htmlFor="auth-otp-input">Mã OTP</label>
-                <input
-                  id="auth-otp-input"
-                  className="input"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="6 chữ số"
-                  maxLength={8}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                />
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ marginTop: '0.6rem', width: '100%' }}
-                  disabled={busy || otpCode.length !== 6}
-                  onClick={async () => {
-                    setError('');
-                    if (!email.trim()) {
-                      setError('Nhập email trước.');
-                      return;
-                    }
-                    setBusy(true);
-                    try {
-                      const result = await verifyOtpLogin(email.trim(), otpCode);
-                      setOtpCode('');
-                      if (result.kind === 'login') {
-                        setSignupGate(null);
-                        onLoggedIn();
-                      } else {
-                        setSignupGate({ ticket: result.signupTicket, email: result.email.toLowerCase().trim() });
-                        setOtpHint(result.message || 'Đã xác minh email. Đặt mật khẩu (tối thiểu 8 ký tự) và nhấn Tạo tài khoản.');
-                      }
-                    } catch (err) {
-                      setError(err.message || 'OTP không hợp lệ.');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Đăng nhập bằng OTP
-                </button>
-              </div>
-            </div>
-          )}
-        </form>
-      </div>
+        </>
+      )}
     </div>
   );
 }

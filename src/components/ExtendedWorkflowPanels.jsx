@@ -157,12 +157,12 @@ export function CharactersMapPanel({ onGoIngredients }) {
 
 const VBEE_SEL_CODE = 'veo3pro_vbee_voice_code';
 const VBEE_SEL_NAME = 'veo3pro_vbee_voice_name';
-const VEO3PRO_VOICE_CODE = 'veo3pro_voice_veo3pro_code';
-const VEO3PRO_VOICE_NAME = 'veo3pro_voice_veo3pro_name';
+const AUTOMEDIA_VOICE_CODE = 'veo3pro_voice_veo3pro_code';
+const AUTOMEDIA_VOICE_NAME = 'veo3pro_voice_veo3pro_name';
 const COMMUNITY_VOICE_CODE = 'veo3pro_voice_community_code';
 const COMMUNITY_VOICE_NAME = 'veo3pro_voice_community_name';
 const TTS_VOICE_TAB = 'veo3pro_tts_voice_tab';
-const PREVIEW_TEXT_SAMPLE = 'Chào mừng bạn đến với tính năng chuyển đổi từ text sang audio của Veo3Pro.';
+const PREVIEW_TEXT_SAMPLE = 'Chào mừng bạn đến với tính năng chuyển đổi từ text sang audio của AutoMedia.';
 
 function buildVoiceCodeCandidates(rawCode) {
   const base = String(rawCode || '').trim();
@@ -183,9 +183,9 @@ function migrateLegacyVoiceKeys() {
   try {
     const legacyC = localStorage.getItem(VBEE_SEL_CODE);
     const legacyN = localStorage.getItem(VBEE_SEL_NAME);
-    if (legacyC && !localStorage.getItem(VEO3PRO_VOICE_CODE)) {
-      localStorage.setItem(VEO3PRO_VOICE_CODE, legacyC);
-      localStorage.setItem(VEO3PRO_VOICE_NAME, legacyN || '');
+    if (legacyC && !localStorage.getItem(AUTOMEDIA_VOICE_CODE)) {
+      localStorage.setItem(AUTOMEDIA_VOICE_CODE, legacyC);
+      localStorage.setItem(AUTOMEDIA_VOICE_NAME, legacyN || '');
     }
   } catch {
     /* ignore */
@@ -197,7 +197,7 @@ function readPickPair(codeKey, nameKey) {
     migrateLegacyVoiceKeys();
     let code = localStorage.getItem(codeKey) || '';
     let name = localStorage.getItem(nameKey) || '';
-    if (codeKey === VEO3PRO_VOICE_CODE && !code) {
+    if (codeKey === AUTOMEDIA_VOICE_CODE && !code) {
       code = localStorage.getItem(VBEE_SEL_CODE) || '';
       name = localStorage.getItem(VBEE_SEL_NAME) || '';
     }
@@ -217,8 +217,8 @@ function persistVoicePick(category, v) {
     } else {
       localStorage.setItem(VBEE_SEL_CODE, v.voiceCode);
       localStorage.setItem(VBEE_SEL_NAME, v.name);
-      localStorage.setItem(VEO3PRO_VOICE_CODE, v.voiceCode);
-      localStorage.setItem(VEO3PRO_VOICE_NAME, v.name);
+      localStorage.setItem(AUTOMEDIA_VOICE_CODE, v.voiceCode);
+      localStorage.setItem(AUTOMEDIA_VOICE_NAME, v.name);
     }
     void navigator.clipboard?.writeText?.(v.voiceCode);
     window.dispatchEvent(new Event('veo3pro-voice-pick'));
@@ -238,7 +238,7 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
       return 'veo3pro';
     }
   });
-  const [pickVeo3, setPickVeo3] = useState(() => readPickPair(VEO3PRO_VOICE_CODE, VEO3PRO_VOICE_NAME));
+  const [pickVeo3, setPickVeo3] = useState(() => readPickPair(AUTOMEDIA_VOICE_CODE, AUTOMEDIA_VOICE_NAME));
   const [pickCommunity, setPickCommunity] = useState(() => readPickPair(COMMUNITY_VOICE_CODE, COMMUNITY_VOICE_NAME));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerKind, setPickerKind] = useState('veo3pro');
@@ -262,8 +262,8 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
   const refreshPicks = useCallback(() => {
     migrateLegacyVoiceKeys();
     try {
-      let cV = localStorage.getItem(VEO3PRO_VOICE_CODE) || '';
-      let nV = localStorage.getItem(VEO3PRO_VOICE_NAME) || '';
+      let cV = localStorage.getItem(AUTOMEDIA_VOICE_CODE) || '';
+      let nV = localStorage.getItem(AUTOMEDIA_VOICE_NAME) || '';
       if (!cV) {
         cV = localStorage.getItem(VBEE_SEL_CODE) || '';
         nV = localStorage.getItem(VBEE_SEL_NAME) || '';
@@ -290,8 +290,8 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
     const keys = [
       VBEE_SEL_NAME,
       VBEE_SEL_CODE,
-      VEO3PRO_VOICE_NAME,
-      VEO3PRO_VOICE_CODE,
+      AUTOMEDIA_VOICE_NAME,
+      AUTOMEDIA_VOICE_CODE,
       COMMUNITY_VOICE_NAME,
       COMMUNITY_VOICE_CODE,
     ];
@@ -506,17 +506,26 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
       setVbeeError('');
       setPreviewLoadingId(voice.id);
       try {
-        const data = await vbeePreviewCache({
-          inputText: PREVIEW_TEXT_SAMPLE,
-          voiceCode: voice.voiceCode,
-        });
-        const url = String(data?.localUrl || data?.audioUrl || data?.result?.audio_link || '').trim();
+        let url = String(voice?.previewUrl || '').trim();
+        if (url && !url.startsWith('http') && !url.startsWith('blob:') && !url.startsWith('data:')) {
+          url = url.startsWith('/') ? `${window.location.origin}${url}` : `https://vbee.vn/${url.replace(/^\//, '')}`;
+        }
+        if (!url) {
+          const data = await vbeePreviewCache({
+            inputText: PREVIEW_TEXT_SAMPLE,
+            voiceCode: voice.voiceCode,
+          });
+          url = String(data?.localUrl || data?.audioUrl || data?.result?.audio_link || '').trim();
+          if (url && !url.startsWith('http') && !url.startsWith('blob:') && !url.startsWith('data:')) {
+            url = url.startsWith('/') ? `${window.location.origin}${url}` : url;
+          }
+        }
         if (!url) throw new Error('Không lấy được audio nghe thử.');
         if (previewAudioRef.current) {
           previewAudioRef.current.pause();
           previewAudioRef.current = null;
         }
-        const audio = new Audio(url.startsWith('http') ? url : `${window.location.origin}${url}`);
+        const audio = new Audio(url.startsWith('http') || url.startsWith('blob:') || url.startsWith('data:') ? url : `${window.location.origin}${url}`);
         previewAudioRef.current = audio;
         setPreviewPlayingId(voice.id);
         audio.onended = () => {
@@ -594,7 +603,7 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
               className={`text-audio-voice-pill ${voiceTab === 'veo3pro' ? 'active' : ''}`}
               onClick={() => openVoicePicker('veo3pro')}
             >
-              Giọng Veo3pro
+              Giọng AutoMedia
             </button>
             <button
               type="button"
@@ -619,7 +628,7 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
 
       {typeof onOpenVoiceLibrary === 'function' && hasCurrentPick ? (
         <div className="text-audio-vbee-pick">
-          <strong>{voiceTab === 'veo3pro' ? 'Giọng Veo3pro đã chọn' : 'Giọng cộng đồng đã chọn'}:</strong> {currentPick.name || '—'}{' '}
+          <strong>{voiceTab === 'veo3pro' ? 'Giọng AutoMedia đã chọn' : 'Giọng cộng đồng đã chọn'}:</strong> {currentPick.name || '—'}{' '}
           {currentPick.code ? <code className="text-audio-vbee-code">{currentPick.code}</code> : null}
           <button type="button" className="btn btn-secondary text-audio-vbee-link" onClick={() => openVoicePicker(voiceTab)}>
             Đổi giọng
@@ -629,7 +638,7 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
 
       {typeof onOpenVoiceLibrary === 'function' && !hasCurrentPick ? (
         <p className="hint text-audio-voice-hint">
-          Chưa chọn giọng cho tab <strong>{voiceTab === 'veo3pro' ? 'Veo3pro' : 'cộng đồng'}</strong> — bấm tab phía trên hoặc &quot;Thư viện giọng&quot; để chọn <code>voice_code</code>.
+          Chưa chọn giọng cho tab <strong>{voiceTab === 'veo3pro' ? 'AutoMedia' : 'cộng đồng'}</strong> — bấm tab phía trên hoặc &quot;Thư viện giọng&quot; để chọn <code>voice_code</code>.
         </p>
       ) : null}
       {voiceTab === 'veo3pro' && !vbeeVoicesLoaded ? (
@@ -658,7 +667,7 @@ export function TextToAudioPanel({ onOpenVoiceLibrary, onCreateVideoFromText }) 
           >
             <div className="text-audio-modal-head">
               <h4 id="tts-voice-picker-title" className="text-audio-modal-title">
-                {pickerKind === 'community' ? 'Chọn giọng cộng đồng' : 'Chọn giọng Veo3pro'}
+                {pickerKind === 'community' ? 'Chọn giọng cộng đồng' : 'Chọn giọng AutoMedia'}
               </h4>
               <button type="button" className="text-audio-modal-close" aria-label="Đóng" onClick={() => setPickerOpen(false)}>
                 ×

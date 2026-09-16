@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Veo3Pro — Mở Chrome profile</title>
+    <title>AutoMedia — Mở Chrome profile</title>
     <style>
       * { box-sizing: border-box; }
       body {
@@ -62,7 +62,7 @@
 
         function tryProtocol() {
           launched = false;
-          setStatus('Đang khởi chạy Chrome profile mới (veo3pro://)…');
+          setStatus('Đang khởi chạy Chrome profile mới (AutoMedia)…');
           try {
             const iframe = document.createElement('iframe');
             iframe.style.display = 'none';
@@ -89,11 +89,11 @@
             .then(function (blob) {
               const a = document.createElement('a');
               a.href = URL.createObjectURL(blob);
-              a.download = 'Veo3Pro_ChromeBridge_Setup.bat';
+              a.download = 'AutoMedia_ChromeBridge_Setup.bat';
               a.click();
               URL.revokeObjectURL(a.href);
               setStatus(
-                'Đã tải Veo3Pro_ChromeBridge_Setup.bat — double-click file (1 lần). Sau đó bấm «Mở Chrome» lại — Chrome profile mới sẽ tự mở, không dùng profile hiện tại.',
+                'Đã tải AutoMedia_ChromeBridge_Setup.bat — double-click file (1 lần). Sau đó bấm «Mở Chrome» lại — Chrome profile mới sẽ tự mở, không dùng profile hiện tại.',
                 true,
               );
               setupBtn.hidden = false;
@@ -118,7 +118,7 @@
             .then(function (blob) {
               const a = document.createElement('a');
               a.href = URL.createObjectURL(blob);
-              a.download = 'Veo3Pro_Open_' + slug + '.bat';
+              a.download = 'AutoMedia_Open_' + slug + '.bat';
               a.click();
               URL.revokeObjectURL(a.href);
               setStatus(
@@ -151,7 +151,7 @@
           if (launched) return;
           if (localStorage.getItem(BRIDGE_KEY) === '1') {
             setStatus(
-              'Nếu Chrome chưa mở: Windows có thể hỏi «Cho phép mở Veo3Pro?» — chọn Cho phép. Hoặc bấm Thử mở lại.',
+              'Nếu Chrome chưa mở: Windows có thể hỏi «Cho phép mở AutoMedia?» — chọn Cho phép. Hoặc bấm Thử mở lại.',
               true,
             );
             retryBtn.hidden = false;

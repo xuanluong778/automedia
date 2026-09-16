@@ -7,6 +7,12 @@ import { normalizeProxyUrl, getEffectiveProxyUrlFromReq } from '../services/prox
 import path from 'path';
 import fs from 'fs';
 import { createUltraJobStore, runUltraVeoAutomation } from '../services/ultraVeoAutomation.js';
+import {
+  beginCreditJob,
+  endCreditJobFail,
+  endCreditJobSuccess,
+  resolveVideoPriceCode,
+} from '../services/credit/jobCredit.js';
 
 const ultraJobs = createUltraJobStore();
 
@@ -37,13 +43,15 @@ export function createVideoCreateRouter({ getApiKey }) {
   });
 
   // POST /api/video/create
-  // Thứ tự billing:
-  // 1) Gemini qua Gmail đã đăng nhập (web): preferUltraProfile + preferredProfileSlug + profile tồn tại → automation Chrome portable (quota Google account).
-  // 2) Không có (1): Veo REST giống /api/veo/start — header → key profile (slug client) → key tài khoản → GEMINI_API_KEY .env.
   r.post('/create', async (req, res) => {
+    let creditStarted = false;
     try {
       const uid = req?.user?.id;
       if (!uid) return res.status(401).json({ error: 'Chưa đăng nhập.' });
+
+      const priceCode = resolveVideoPriceCode(req.body || {});
+      beginCreditJob(req, { priceCode, provider: 'gemini', model: String(req.body?.model || 'veo') });
+      creditStarted = true;
 
       const prefs = getUserVideoPreferences(uid);
       if (prefs.preferUltraProfile && prefs.preferredProfileSlug) {
@@ -53,6 +61,7 @@ export function createVideoCreateRouter({ getApiKey }) {
           const proxyUrl = found.proxyUrl ? normalizeProxyUrl(found.proxyUrl) : '';
           const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt : '';
           if (!String(prompt || '').trim()) {
+            endCreditJobFail(req, 'missing_prompt');
             return res.status(400).json({ error: 'Thiếu prompt.' });
           }
 
@@ -62,32 +71,52 @@ export function createVideoCreateRouter({ getApiKey }) {
             status: 'queued',
             mode: 'ultra_profile',
             prompt: String(prompt).trim(),
+            creditReservationId: req.creditReservation?.reservationId || null,
           });
 
-          // Fire-and-forget automation (local server). Mặc định mở Chrome hiện gemini.google để bạn theo dõi; ẩn: ULTRA_HEADLESS=1 trong .env
           ultraJobs.update(job.id, { status: 'running' });
           const ultraHeadless = ['1', 'true', 'yes'].includes(
             String(process.env.ULTRA_HEADLESS || '').trim().toLowerCase(),
           );
+          const reservationId = req.creditReservation?.reservationId;
           runUltraVeoAutomation({
             userId: uid,
             profileSlug: found.slug,
             prompt: job.prompt,
             outDir: path.join(process.cwd(), 'data', 'ultra-downloads'),
             headless: ultraHeadless,
+            proxyUrl: proxyUrl || undefined,
           })
-            .then(({ filePath }) => {
+            .then(async ({ filePath }) => {
               ultraJobs.update(job.id, { status: 'completed', filePath });
+              if (reservationId) {
+                const { finalizeReservation } = await import('../services/credit/creditLedger.js');
+                finalizeReservation(reservationId, { requestId: job.id });
+              }
             })
-            .catch((e) => {
+            .catch(async (e) => {
               ultraJobs.update(job.id, { status: 'failed', error: e?.message || 'Automation failed', code: e?.code || '' });
+              if (reservationId) {
+                const { releaseReservation } = await import('../services/credit/creditLedger.js');
+                try {
+                  releaseReservation(reservationId, { reason: e?.message || 'ultra_failed' });
+                } catch {
+                  /* ignore */
+                }
+              }
             });
 
-          return res.json({ ok: true, mode: 'ultra_profile', jobId: job.id });
+          return res.json({
+            ok: true,
+            mode: 'ultra_profile',
+            jobId: job.id,
+            credit: req.creditReservation
+              ? { reservationId: req.creditReservation.reservationId, credits: req.creditReservation.credits }
+              : null,
+          });
         }
       }
 
-      // Fallback: API key route (env / stored keys / header)
       const apiKey = getApiKey(req);
       const { model = 'veo-3.1-generate-preview', aspectRatio, resolution, durationSeconds, personGeneration, ...rest } =
         req.body || {};
@@ -102,9 +131,19 @@ export function createVideoCreateRouter({ getApiKey }) {
       if (personGeneration) parameters.personGeneration = personGeneration;
       const proxyUrl = getEffectiveProxyUrlFromReq(req);
       const operationName = await veoPredictLongRunning(apiKey, model, instance, parameters, { proxyUrl });
-      res.json({ ok: true, mode: 'api_key', operationName });
+      endCreditJobSuccess(req, operationName);
+      res.json({
+        ok: true,
+        mode: 'api_key',
+        operationName,
+        credit: req.creditReservation
+          ? { reservationId: req.creditReservation.reservationId, credits: req.creditReservation.credits }
+          : null,
+      });
     } catch (e) {
-      res.status(500).json({ error: e.message || 'Tạo video thất bại.' });
+      if (creditStarted) endCreditJobFail(req, e?.message || 'failed');
+      const status = e?.status || 500;
+      res.status(status).json({ error: e.message || 'Tạo video thất bại.', code: e?.code });
     }
   });
 

@@ -6,5 +6,5 @@ const HOST = process.env.BIND_HOST || '127.0.0.1';
 
 const app = await createApp();
 app.listen(PORT, HOST, () => {
-  console.log(`Veo3Pro API http://${HOST}:${PORT}`);
+  console.log(`AutoMedia API http://${HOST}:${PORT}`);
 });

@@ -4,7 +4,7 @@ chcp 65001 >nul
 
 setlocal
 
-title Veo3 Pro
+title AutoMedia
 
 cd /d "%~dp0"
 
@@ -56,7 +56,7 @@ if not exist "%~dp0app\.env" (
 
   echo — Vào app\, copy .env.example thành .env, điền GEMINI_API_KEY
 
-  echo — Chi tiết: HUONG-DAN-Veo3Pro.txt ^(trong bản zip^) hoặc .env.example
+  echo — Chi tiết: HUONG-DAN-AutoMedia.txt ^(trong bản zip^) hoặc .env.example
 
   echo.
 
@@ -120,7 +120,7 @@ set "PORT_UI=%PORT_UI: =%"
 
 echo.
 
-echo === Veo3 Pro ===
+echo === AutoMedia ===
 
 echo Giao diện web: http://127.0.0.1:%PORT_UI%
 

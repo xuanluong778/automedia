@@ -16,7 +16,7 @@ const PACK_FILES = [
   'test_launch.bat',
 ];
 
-/** ZIP cài VEO3 Launcher (Windows) — user giải nén và chạy install.bat một lần. */
+/** ZIP cài AutoMedia Launcher (Windows) — user giải nén và chạy install.bat một lần. */
 export async function buildVeo3LauncherZip() {
   const zip = new JSZip();
   for (const name of PACK_FILES) {

@@ -306,7 +306,7 @@ export function createAuthRouter() {
       try {
         await sendMail({
           to: email,
-          subject: process.env.SMTP_OTP_SUBJECT || 'Mã đăng nhập Veo3 Pro',
+          subject: process.env.SMTP_OTP_SUBJECT || 'Mã đăng nhập AutoMedia',
           text: `Mã OTP của bạn: ${code}\n\nMã có hiệu lực trong 10 phút.`,
           html: `<p>Mã OTP của bạn: <strong>${escapeHtml(code)}</strong></p><p>Mã có hiệu lực trong 10 phút.</p>`,
         });

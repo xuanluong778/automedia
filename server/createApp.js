@@ -18,6 +18,14 @@ import { createProductRouter } from './routes/productRoutes.js';
 import { createUserKeysRouter } from './routes/userKeysRoutes.js';
 import { createToolsRouter } from './routes/toolsRoutes.js';
 import { createVideoCreateRouter } from './routes/videoCreateRoutes.js';
+import { createDownloadsRouter } from './routes/downloadsRoutes.js';
+import { createCreditRouter } from './routes/creditRoutes.js';
+import { createAdminCreditRouter } from './routes/adminCreditRoutes.js';
+import { createPricingRouter } from './routes/pricingRoutes.js';
+import { createPaymentsRouter } from './routes/paymentsRoutes.js';
+import { createOrgRouter } from './routes/orgRoutes.js';
+import { ensureCreditSchema } from './services/credit/creditDb.js';
+import { persistVeoOpKey, loadVeoOpKey } from './services/veoOpKeyCache.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { recoverInterruptedJobsOnStartup } from './flow/jobRecovery.js';
 import { attachFlowUserContext } from './middleware/flowUserContext.js';
@@ -35,6 +43,14 @@ import { verifyAuthToken, AUTH_COOKIE_NAME } from './services/authService.js';
 import { findUserById } from './services/userStore.js';
 import { getUserVideoPreferences } from './services/videoPreferenceService.js';
 import { getEffectiveProxyUrlFromReq, getProxyDispatcher } from './services/proxyService.js';
+import { wanMediaFile } from './videoProviders/wan.js';
+import {
+  createVideoProvidersRouter,
+  getProvider,
+  isWanJobId,
+  normalizeProviderId,
+  resolveProviderId,
+} from './videoProviders/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -66,6 +82,12 @@ export async function createApp() {
 
   recoverInterruptedJobsOnStartup().catch(() => {});
 
+  try {
+    ensureCreditSchema();
+  } catch (e) {
+    console.error('[credit] schema init failed', e?.message || e);
+  }
+
   const app = express();
   app.use(
     cors({
@@ -74,7 +96,19 @@ export async function createApp() {
     }),
   );
   app.use(cookieParser());
-  app.use(express.json({ limit: '80mb' }));
+  app.use(
+    express.json({
+      limit: '80mb',
+      verify: (req, _res, buf) => {
+        if (
+          req.originalUrl?.startsWith('/api/payments/webhook') ||
+          req.originalUrl?.startsWith('/api/payments/sepay/webhook')
+        ) {
+          req.rawBody = buf.toString('utf8');
+        }
+      },
+    }),
+  );
   app.use(attachFlowUserContext);
 
   /**
@@ -164,6 +198,38 @@ export async function createApp() {
 
   app.use('/api/auth', createAuthRouter());
 
+  /** Public SaaS pricing catalog (SSOT) — no auth, no secrets. */
+  app.use('/api/pricing', createPricingRouter());
+
+  /** Payment webhook (HMAC) — no session; signature required. */
+  app.use('/api/payments', createPaymentsRouter());
+
+  /** Stable Desktop Setup download — whitelist only; never exposes desktop/release. */
+  app.use('/downloads', createDownloadsRouter());
+
+  /**
+   * Outbound resource redirects (Canva / Drive templates).
+   * Desktop 1.0.3 blocks target=_blank to third-party hosts; same-origin /go/*
+   * is allowed so the link still opens, then 302 to the real destination.
+   */
+  const GO_REDIRECTS = Object.freeze({
+    'seo-canva-thumb': 'https://canva.link/qzrdg54hzetu54m',
+    'seo-bell': 'https://drive.google.com/drive/folders/1YB-ZVnEqa_pyljuAOWglhh2RbbUeWQME',
+  });
+  app.get('/go/:slug', (req, res) => {
+    const target = GO_REDIRECTS[String(req.params.slug || '')];
+    if (!target) {
+      res.status(404).type('text/plain').send('Not found');
+      return;
+    }
+    res.redirect(302, target);
+  });
+
+  /** Block raw desktop/ source & release trees (SPA must not mask these as 200 HTML). */
+  app.use('/desktop', (_req, res) => {
+    res.status(404).type('text/plain').send('Not found');
+  });
+
   app.use('/api/user-keys', requireAuth, createUserKeysRouter());
 
   app.use('/api/tools', requireAuth, createToolsRouter());
@@ -182,7 +248,14 @@ export async function createApp() {
 
   app.use('/api/product', requireAuth, createProductRouter());
 
+  app.use('/api/credit', requireAuth, createCreditRouter());
+  app.use('/api/admin/credit', requireAuth, createAdminCreditRouter());
+  app.use('/api/org', requireAuth, createOrgRouter());
+
   app.use('/api/flow', requireAuth, createFlowRouter({ getApiKey }));
+
+  /** Multi-provider foundation (list/health). Default generation remains /api/veo → Veo. */
+  app.use('/api/video-providers', requireAuth, createVideoProvidersRouter());
 
   /** Nhớ API key đã khởi chạy Veo để /status & /download dùng đúng key (đặc biệt sau khi fallback sang key khác). */
   const VEO_OP_CACHE_MS = 6 * 60 * 60 * 1000;
@@ -212,6 +285,7 @@ export async function createApp() {
     setTimeout(() => {
       veoOperationApiKeyByName.delete(op);
     }, VEO_OP_CACHE_MS);
+    persistVeoOpKey(op, userId, apiKey, usedSource);
   }
 
   function resolveVeoStoredOperationMeta(req, operationName) {
@@ -220,6 +294,15 @@ export async function createApp() {
     const op = normalizeGoogleOperationName(operationName);
     const hit = veoOperationApiKeyByName.get(op);
     if (hit && hit.userId === uid && hit.apiKey) return hit;
+    try {
+      const persisted = loadVeoOpKey(op, uid);
+      if (persisted?.apiKey) {
+        veoOperationApiKeyByName.set(op, persisted);
+        return persisted;
+      }
+    } catch {
+      /* ignore */
+    }
     return null;
   }
 
@@ -233,8 +316,56 @@ export async function createApp() {
   }
 
   veoRouter.post('/start', async (req, res) => {
+    // Additive opt-in: only when client explicitly asks for Wan.
+    // Failures stay isolated — never fall into / mutate the classic Veo path below.
+    try {
+      const explicit =
+        normalizeProviderId(req?.body?.provider) ||
+        normalizeProviderId(req?.query?.provider) ||
+        normalizeProviderId(req?.headers?.['x-video-provider']);
+      if (explicit === 'wan' || resolveProviderId(req) === 'wan') {
+        const wan = getProvider('wan');
+        if (!wan?.isEnabled?.()) {
+          return res.status(501).json({
+            error: 'Wan self-host chưa bật trên server (WAN_SELFHOST_ENABLED).',
+            code: 'WAN_DISABLED',
+            provider: 'wan',
+          });
+        }
+        const result = await wan.generateVideo({
+          req,
+          body: req.body || {},
+          proxyUrl: getEffectiveProxyUrlFromReq(req),
+        });
+        return res.json({
+          operationName: result.operationName || result.jobId,
+          provider: 'wan',
+          queued: Boolean(result.queued),
+          credit: null,
+        });
+      }
+    } catch (wanErr) {
+      console.error('[videoProviders/wan] start isolated error', wanErr?.code || wanErr?.message || wanErr);
+      return res.status(wanErr?.status || 500).json({
+        error: wanErr?.message || 'Wan generate failed',
+        code: wanErr?.code || 'WAN_ERROR',
+        provider: 'wan',
+      });
+    }
+
+    let creditStarted = false;
     try {
       const uid = req?.user?.id;
+      const { beginCreditJob, endCreditJobFail, endCreditJobSuccess, resolveVideoPriceCode } = await import(
+        './services/credit/jobCredit.js'
+      );
+      beginCreditJob(req, {
+        priceCode: resolveVideoPriceCode(req.body || {}),
+        provider: 'gemini',
+        model: String(req.body?.model || 'veo'),
+      });
+      creditStarted = true;
+
       const detailed = geminiRestCandidatesDetailedFromRequest(req);
       const preferredSlug =
         typeof req?.headers?.['x-veo3pro-profile-slug'] === 'string' ? req.headers['x-veo3pro-profile-slug'].trim() : '';
@@ -249,6 +380,7 @@ export async function createApp() {
         .map((x) => ({ apiKey: String(x.apiKey || '').trim(), source: x?.source || null }))
         .filter((x) => x.apiKey);
       if (!keyEntries.length) {
+        if (creditStarted) endCreditJobFail(req, 'NO_GEMINI_KEY');
         return res.status(503).json({
           error:
             'Không có Gemini API key: cấu hình trong Cài đặt → Kết nối API hoặc GEMINI_API_KEY trong .env.',
@@ -303,7 +435,16 @@ export async function createApp() {
           const operationName = await veoPredictLongRunning(apiKey, model, instance, parameters, { proxyUrl });
           const usedSource = src;
           if (uid) rememberVeoOperationApiKey(operationName, uid, apiKey, usedSource);
-          return res.json({ operationName, usedSource, attemptTrace, debug: { preferredSlug, candidateSources } });
+          endCreditJobSuccess(req, operationName);
+          return res.json({
+            operationName,
+            usedSource,
+            attemptTrace,
+            debug: { preferredSlug, candidateSources },
+            credit: req.creditReservation
+              ? { reservationId: req.creditReservation.reservationId, credits: req.creditReservation.credits }
+              : null,
+          });
         } catch (e) {
           const msg = e?.message || '';
           lastErr = msg;
@@ -324,6 +465,7 @@ export async function createApp() {
           }
           if (isGeminiQuotaLikeErrorMessage(msg)) {
             console.error('[veo/start] hết key sau khi thử fallback', { total: keyEntries.length });
+            if (creditStarted) endCreditJobFail(req, 'GEMINI_QUOTA_EXHAUSTED');
             return res.status(429).json({
               error:
                 'Đã hết quota / giới hạn tốc độ Gemini (Veo) với tất cả key đã thử (Chrome profile → tài khoản → .env). Nếu credit gắn theo IP (proxy nhà cung cấp), kiểm tra proxy trong Cài đặt trùng IP trình duyệt. Kiểm tra billing tại Google AI Studio, chọn profile/key khác hoặc chờ reset quota.',
@@ -333,14 +475,25 @@ export async function createApp() {
             });
           }
           console.error(e);
+          if (creditStarted) endCreditJobFail(req, msg);
           return res.status(500).json({ error: msg });
         }
       }
 
+      if (creditStarted) endCreditJobFail(req, lastErr || 'failed');
       return res.status(500).json({ error: lastErr || 'Không khởi tạo được Veo.' });
     } catch (e) {
       console.error(e);
-      res.status(500).json({ error: e.message });
+      if (creditStarted) {
+        try {
+          const { endCreditJobFail } = await import('./services/credit/jobCredit.js');
+          endCreditJobFail(req, e?.message || 'failed');
+        } catch {
+          /* ignore */
+        }
+      }
+      const status = e?.status || 500;
+      res.status(status).json({ error: e.message, code: e?.code });
     }
   });
 
@@ -355,6 +508,23 @@ export async function createApp() {
       } catch {
         /* giữ nguyên */
       }
+
+      // Wan jobs use wan:* ids — poll via Wan adapter; Veo LRO path unchanged.
+      if (isWanJobId(operationName)) {
+        try {
+          const wan = getProvider('wan');
+          const st = await wan.getStatus({ jobId: operationName, req });
+          return res.json(st.raw || st);
+        } catch (wanErr) {
+          console.error('[videoProviders/wan] status isolated error', wanErr?.message || wanErr);
+          return res.status(wanErr?.status || 500).json({
+            error: wanErr?.message || 'Wan status failed',
+            code: wanErr?.code || 'WAN_ERROR',
+            provider: 'wan',
+          });
+        }
+      }
+
       const meta = resolveVeoStoredOperationMeta(req, operationName);
       const apiKey = meta?.apiKey || getApiKey(req);
       const proxyUrl = getEffectiveProxyUrlFromReq(req);
@@ -368,6 +538,19 @@ export async function createApp() {
   veoRouter.post('/download', async (req, res) => {
     try {
       const { uri, operation } = req.body || {};
+      if (typeof uri === 'string' && uri.startsWith('wan-media://')) {
+        const jobId = uri.slice('wan-media://'.length);
+        if (!isWanJobId(jobId)) {
+          return res.status(400).json({ error: 'URI Wan không hợp lệ.', code: 'NOT_WAN_JOB' });
+        }
+        const file = wanMediaFile(jobId);
+        if (!fs.existsSync(file)) {
+          return res.status(404).json({ error: 'Video Wan chưa sẵn sàng.', code: 'WAN_MEDIA_MISSING' });
+        }
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Content-Disposition', 'inline; filename="automedia-wan.mp4"');
+        return fs.createReadStream(file).pipe(res);
+      }
       const meta =
         typeof operation === 'string' && operation.trim() ? resolveVeoStoredOperationMeta(req, operation) : null;
       const apiKey = meta?.apiKey || getApiKey(req);
@@ -386,7 +569,7 @@ export async function createApp() {
       }
       const buf = Buffer.from(await r.arrayBuffer());
       res.setHeader('Content-Type', r.headers.get('content-type') || 'video/mp4');
-      res.setHeader('Content-Disposition', 'attachment; filename="veo3pro-output.mp4"');
+      res.setHeader('Content-Disposition', 'attachment; filename="automedia-output.mp4"');
       res.send(buf);
     } catch (e) {
       res.status(500).json({ error: e.message });

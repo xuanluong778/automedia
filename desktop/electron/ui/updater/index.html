@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'none';" />
+    <title>Cập nhật AutoMedia</title>
+    <link rel="stylesheet" href="./updater.css" />
+  </head>
+  <body>
+    <div class="backdrop" id="backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
+        <header class="modal-head">
+          <div>
+            <p class="eyebrow">AutoMedia Desktop</p>
+            <h1 id="title">Cập nhật phần mềm</h1>
+          </div>
+          <button type="button" class="icon-btn" id="btnClose" title="Đóng" aria-label="Đóng">×</button>
+        </header>
+
+        <div class="modal-body">
+          <p class="lead" id="lead">Đang kiểm tra…</p>
+
+          <div class="versions">
+            <div class="ver-card">
+              <span class="ver-label">Phiên bản hiện tại</span>
+              <strong id="currentVersion">—</strong>
+            </div>
+            <div class="ver-card" id="newVersionCard" hidden>
+              <span class="ver-label">Phiên bản mới</span>
+              <strong id="newVersion">—</strong>
+            </div>
+          </div>
+
+          <div class="progress-wrap" id="progressWrap" hidden>
+            <div class="progress-track">
+              <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="progressLabel">0%</span>
+            </div>
+          </div>
+
+          <div class="notes" id="notesWrap" hidden>
+            <h2>Ghi chú phiên bản</h2>
+            <pre id="releaseNotes"></pre>
+          </div>
+
+          <p class="error" id="errorText" hidden></p>
+        </div>
+
+        <footer class="modal-actions" id="actions"></footer>
+      </div>
+    </div>
+    <script src="./updater.js"></script>
+  </body>
+</html>

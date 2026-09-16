@@ -79,4 +79,6 @@ export async function runMergeStage(jobId, getApiKey) {
   }
 
   await releaseQuotaIfNeeded(job);
+  const { settleFlowCredit } = await import('../flowShared.js');
+  await settleFlowCredit(job, 'success');
 }

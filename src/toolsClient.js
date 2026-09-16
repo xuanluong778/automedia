@@ -24,7 +24,7 @@ export async function downloadChromePortableProfileBat(profileName) {
   const blob = await r.blob();
   const cd = r.headers.get('content-disposition') || '';
   const m = cd.match(/filename="([^"]+)"/i);
-  const filename = m?.[1] || 'Veo3Pro_ChromeProfile.bat';
+  const filename = m?.[1] || 'AutoMedia_ChromeProfile.bat';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;

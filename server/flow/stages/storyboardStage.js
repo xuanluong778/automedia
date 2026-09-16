@@ -4,6 +4,7 @@ import { generateStructuredStoryboard } from '../../services/storyboardService.j
 import { normalizeCheckpoint, patchCheckpoint } from '../../services/checkpoint.js';
 import * as metrics from '../../services/metrics.js';
 import { appendLog, touch } from '../flowShared.js';
+import { meterFlowStep, finalizeFlowStep, releaseFlowStep } from '../../services/credit/flowCredit.js';
 
 export async function runStoryboardStage(jobId, getApiKey) {
   const apiKey = getApiKey();
@@ -22,30 +23,44 @@ export async function runStoryboardStage(jobId, getApiKey) {
   await touch(jobId, { subStep: 'storyboard', progressPercent: 10 });
   await appendLog(jobId, { level: 'info', message: 'storyboard:start' });
 
-  const storyboard = await generateStructuredStoryboard(apiKey, cinematicBrief);
-
-  const scenesOut = storyboard.scenes.map((s) => ({
-    sceneId: s.id,
-    description: s.description,
-    camera: s.camera,
-    lighting: s.lighting,
-    images: [],
-    videoClipUri: null,
-    videoClipRelPath: null,
-  }));
-
-  await touch(jobId, {
-    storyboard,
-    scenes: scenesOut,
-    subStep: 'storyboard',
-    progressPercent: 22,
+  const reservation = await meterFlowStep(job, {
+    stage: 'storyboard',
+    key: 'generate',
+    priceCode: 'text_generation',
+    provider: 'gemini',
+    model: 'storyboard',
   });
 
-  await patchCheckpoint(jobId, (c) => ({ ...c, storyboardDone: true }));
+  try {
+    const storyboard = await generateStructuredStoryboard(apiKey, cinematicBrief);
 
-  await appendLog(jobId, {
-    level: 'info',
-    message: 'storyboard:done',
-    meta: { scenes: storyboard.scenes.length },
-  });
+    const scenesOut = storyboard.scenes.map((s) => ({
+      sceneId: s.id,
+      description: s.description,
+      camera: s.camera,
+      lighting: s.lighting,
+      images: [],
+      videoClipUri: null,
+      videoClipRelPath: null,
+    }));
+
+    await touch(jobId, {
+      storyboard,
+      scenes: scenesOut,
+      subStep: 'storyboard',
+      progressPercent: 22,
+    });
+
+    await patchCheckpoint(jobId, (c) => ({ ...c, storyboardDone: true }));
+    finalizeFlowStep(reservation, jobId);
+
+    await appendLog(jobId, {
+      level: 'info',
+      message: 'storyboard:done',
+      meta: { scenes: storyboard.scenes.length },
+    });
+  } catch (e) {
+    releaseFlowStep(reservation, e.message || 'storyboard_failed');
+    throw e;
+  }
 }

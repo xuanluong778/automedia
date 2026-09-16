@@ -7,17 +7,25 @@ import {
   getAllCommunityVoices,
 } from '../data/communityVoiceCatalog.js';
 import { VoiceCloneTab } from './VoiceCloneTab.jsx';
-import { vbeePreviewCache } from '../vbeeClient.js';
+import { vbeeListVoices, vbeePreviewCache, vbeePreviewFast } from '../vbeeClient.js';
 
 const SELECTED_VOICE = 'veo3pro_vbee_voice_code';
 const SELECTED_NAME = 'veo3pro_vbee_voice_name';
-const VEO3PRO_VOICE_CODE = 'veo3pro_voice_veo3pro_code';
-const VEO3PRO_VOICE_NAME = 'veo3pro_voice_veo3pro_name';
+const AUTOMEDIA_VOICE_CODE = 'veo3pro_voice_veo3pro_code';
+const AUTOMEDIA_VOICE_NAME = 'veo3pro_voice_veo3pro_name';
 const COMMUNITY_VOICE_CODE = 'veo3pro_voice_community_code';
 const COMMUNITY_VOICE_NAME = 'veo3pro_voice_community_name';
 const ACTIVE_VOICE_SOURCE = 'veo3pro_voice_active_source';
-const LIB_PREVIEW_TEXT = 'Chào mừng bạn đến với tính năng chuyển đổi từ text sang audio của Veo3Pro.';
+/** Câu ngắn → TTS lạnh nhanh hơn trên Desktop */
+const LIB_PREVIEW_TEXT = 'Xin chào, đây là bản nghe thử.';
 
+function resolveAudioSrc(url) {
+  const u = String(url || '').trim();
+  if (!u) return '';
+  if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('blob:') || u.startsWith('data:')) return u;
+  if (u.startsWith('/')) return `${window.location.origin}${u}`;
+  return `https://vbee.vn/${u.replace(/^\//, '')}`;
+}
 function initials(name) {
   const p = String(name || '')
     .split(/[\s—\-–]+/)
@@ -51,6 +59,10 @@ function filterVoiceList(list, q, field, language, region) {
 export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClose } = {}) {
   const [tab, setTab] = useState(initialTab === 'community' || initialTab === 'clone' ? initialTab : 'vbee');
   const previewAudioRef = useRef(null);
+  const previewPlayGenRef = useRef(0);
+  const [liveVoices, setLiveVoices] = useState(VBEE_VOICE_CATALOG);
+  const [voicesLoading, setVoicesLoading] = useState(false);
+  const [previewBusyId, setPreviewBusyId] = useState('');
 
   useEffect(() => {
     try {
@@ -63,6 +75,53 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
       /* ignore */
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setVoicesLoading(true);
+    vbeeListVoices()
+      .then((data) => {
+        if (!active) return;
+        const raw = Array.isArray(data?.voices) ? data.voices : Array.isArray(data?.result?.voices) ? data.result.voices : [];
+        if (!raw.length) {
+          setLiveVoices(VBEE_VOICE_CATALOG);
+          return;
+        }
+        const mapped = raw
+          .map((v, idx) => {
+            const voiceCode = String(v?.voice_code || v?.code || v?.caching_function || '').trim();
+            if (!voiceCode) return null;
+            const fallback = VBEE_VOICE_CATALOG.find((item) => item.voiceCode === voiceCode);
+            const demo = String(v?.demo || v?.demo_url || v?.sample?.audio_link || '').trim();
+            return {
+              id: String(v?.id || voiceCode || `live-${idx}`),
+              voiceCode,
+              name: String(v?.name || v?.display_name || fallback?.name || voiceCode),
+              description:
+                fallback?.description ||
+                [v?.gender, v?.age_group, v?.style].filter(Boolean).join(' · ') ||
+                'Giọng từ Vbee API',
+              language: fallback?.language || String(v?.language || v?.locale || 'Tiếng Việt'),
+              region: fallback?.region || String(v?.region || v?.locale || 'Vbee'),
+              field: fallback?.field || 'AutoMedia',
+              badge: fallback?.badge || null,
+              previewUrl: demo ? resolveAudioSrc(demo) : '',
+            };
+          })
+          .filter(Boolean);
+        setLiveVoices(mapped.length ? mapped : VBEE_VOICE_CATALOG);
+      })
+      .catch(() => {
+        if (active) setLiveVoices(VBEE_VOICE_CATALOG);
+      })
+      .finally(() => {
+        if (active) setVoicesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const [search, setSearch] = useState('');
   const [field, setField] = useState('all');
   const [language, setLanguage] = useState('all');
@@ -72,8 +131,8 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
 
   const catalogForFilters = useMemo(() => {
     if (tab === 'community') return getAllCommunityVoices();
-    return VBEE_VOICE_CATALOG;
-  }, [tab]);
+    return liveVoices;
+  }, [tab, liveVoices]);
 
   const fields = useMemo(() => {
     const u = new Set([...VOICE_FIELD_OPTIONS, ...catalogForFilters.map((v) => v.field).filter(Boolean)]);
@@ -86,17 +145,17 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
   }, [catalogForFilters]);
 
   const regions = useMemo(() => {
-    const u = new Set(catalogForFilters.map((v) => v.region));
+    const u = new Set(catalogForFilters.map((v) => v.region).filter(Boolean));
     return ['all', ...[...u].sort()];
   }, [catalogForFilters]);
 
   const filtered = useMemo(() => {
-    const list = [...VBEE_VOICE_CATALOG];
+    const list = [...liveVoices];
     return filterVoiceList(list, search, field, language, region).sort((a, b) => {
       const c = a.name.localeCompare(b.name, 'vi');
       return sortDir === 'asc' ? c : -c;
     });
-  }, [search, field, language, region, sortDir]);
+  }, [liveVoices, search, field, language, region, sortDir]);
 
   const communityTrending = useMemo(
     () => filterVoiceList(COMMUNITY_TRENDING, search, field, language, region),
@@ -123,8 +182,8 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
         } else if (tab === 'vbee') {
           localStorage.setItem(SELECTED_VOICE, v.voiceCode);
           localStorage.setItem(SELECTED_NAME, v.name);
-          localStorage.setItem(VEO3PRO_VOICE_CODE, v.voiceCode);
-          localStorage.setItem(VEO3PRO_VOICE_NAME, v.name);
+          localStorage.setItem(AUTOMEDIA_VOICE_CODE, v.voiceCode);
+          localStorage.setItem(AUTOMEDIA_VOICE_NAME, v.name);
           localStorage.setItem(ACTIVE_VOICE_SOURCE, 'vbee');
         }
       } catch {
@@ -154,23 +213,73 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
 
   const playLibraryPreview = useCallback(async (v) => {
     if (!v?.voiceCode) return;
+    const gen = ++previewPlayGenRef.current;
+    const busyKey = v.id || v.voiceCode;
+    setPreviewBusyId(busyKey);
+    setToast('');
     try {
-      const data = await vbeePreviewCache({
-        inputText: LIB_PREVIEW_TEXT,
-        voiceCode: v.voiceCode,
-      });
-      const url = String(data?.localUrl || '').trim();
-      if (!url) throw new Error('Không có audio preview.');
-      if (previewAudioRef.current) {
-        previewAudioRef.current.pause();
-        previewAudioRef.current = null;
+      let playUrl = '';
+
+      // 1) Instant local cache (same-origin) — critical for Desktop snappiness
+      try {
+        const fast = await vbeePreviewFast(v.voiceCode);
+        if (gen !== previewPlayGenRef.current) return;
+        playUrl = resolveAudioSrc(fast?.localUrl || '');
+      } catch {
+        /* fall through */
       }
-      const audio = new Audio(url.startsWith('http') ? url : `${window.location.origin}${url}`);
+
+      // 2) Build/cache via server. Prefer demoUrl from live voice list; never play remote vbee.vn
+      // directly on Desktop (slow first buffer). Server stores demo for next click.
+      if (!playUrl) {
+        const data = await vbeePreviewCache({
+          inputText: LIB_PREVIEW_TEXT,
+          voiceCode: v.voiceCode,
+          demoUrl: v.previewUrl || undefined,
+        });
+        if (gen !== previewPlayGenRef.current) return;
+        playUrl = resolveAudioSrc(data?.localUrl || data?.audioUrl || '');
+      }
+
+      if (!playUrl) throw new Error('Không có audio nghe thử cho giọng này.');
+      if (gen !== previewPlayGenRef.current) return;
+
+      const prev = previewAudioRef.current;
+      previewAudioRef.current = null;
+      if (prev) {
+        try {
+          prev.onended = null;
+          prev.pause();
+          prev.removeAttribute('src');
+          prev.load();
+        } catch {
+          /* ignore */
+        }
+      }
+
+      const audio = new Audio(playUrl);
+      audio.preload = 'auto';
       previewAudioRef.current = audio;
-      await audio.play();
-    } catch {
-      setToast('Không thể nghe thử giọng này lúc này.');
-      window.setTimeout(() => setToast(''), 3000);
+      audio.onended = () => {
+        if (previewAudioRef.current === audio) previewAudioRef.current = null;
+      };
+      try {
+        await audio.play();
+      } catch (playErr) {
+        if (gen !== previewPlayGenRef.current) return;
+        const name = String(playErr?.name || '');
+        const msg = String(playErr?.message || '');
+        if (name === 'AbortError' || /interrupted by a call to pause/i.test(msg)) return;
+        throw playErr;
+      }
+    } catch (e) {
+      if (gen !== previewPlayGenRef.current) return;
+      const msg = String(e?.message || '').trim();
+      if (/interrupted by a call to pause/i.test(msg)) return;
+      setToast(msg || 'Không thể nghe thử giọng này lúc này.');
+      window.setTimeout(() => setToast(''), 4500);
+    } finally {
+      if (gen === previewPlayGenRef.current) setPreviewBusyId('');
     }
   }, []);
 
@@ -252,7 +361,7 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
 
       <div className="voice-library-main-tabs">
         <button type="button" className={`voice-library-pill ${tab === 'vbee' ? 'active' : ''}`} onClick={() => setTab('vbee')}>
-          Giọng Veo3pro
+          Giọng AutoMedia
         </button>
         <button
           type="button"
@@ -519,7 +628,10 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
             </div>
           </div>
 
-          <p className="voice-library-subheading">Giọng Veo3pro</p>
+          <p className="voice-library-subheading">
+            Giọng AutoMedia {voicesLoading ? '· Đang tải danh sách từ Vbee…' : `· ${filtered.length} giọng`}
+            {previewBusyId ? ' · Đang tải audio nghe thử…' : ''}
+          </p>
 
           <ul className="voice-library-list">
             {filtered.map((v) => (

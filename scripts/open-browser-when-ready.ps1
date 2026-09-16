@@ -1,4 +1,4 @@
-# Đợi máy chủ Veo3 Pro lắng nghe rồi mở trình duyệt (Windows).
+# Đợi máy chủ AutoMedia lắng nghe rồi mở trình duyệt (Windows).
 param(
   [string] $BindHost = '127.0.0.1',
   [int] $Port = 8787,

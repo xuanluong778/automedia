@@ -1,5 +1,5 @@
 {
-  "name": "veo3pro",
+  "name": "automedia",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -10,6 +10,11 @@
     "predev": "node scripts/kill-dev-ports.mjs",
     "dev": "concurrently -k \"vite\" \"cross-env NODE_ENV=development node server/index.js\"",
     "worker": "node server/worker.js",
+    "gpu-worker": "node server/gpuWorker/run.mjs",
+    "test:gpu-worker": "node --test server/gpuWorker/gpuWorker.e2e.test.mjs",
+    "test:multiprovider": "node --test server/videoProviders/multiprovider.foundation.test.mjs",
+    "bench:wan5b": "node server/gpuWorker/benchmark.mjs",
+    "check:runpod": "node server/gpuWorker/runpod/check-credentials.mjs",
     "build": "npm run build:prompt-dna && vite build",
     "build:prompt-dna": "tsc -p tsconfig.prompt-dna.json",
     "preview": "vite preview",

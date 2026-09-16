@@ -218,7 +218,7 @@ export default function ProfileGmailUltraPanel({
     try {
       await downloadVeo3Launcher();
     } catch (e) {
-      window.alert(e?.message || 'Không tải được VEO3 Launcher.');
+      window.alert(e?.message || 'Không tải được AutoMedia Launcher.');
     } finally {
       setLauncherBusy(false);
     }
@@ -430,7 +430,7 @@ export default function ProfileGmailUltraPanel({
       ) : null}
 
       <p className="hint" style={{ marginTop: '0.85rem' }}>
-        <strong>Mở Chrome</strong> gọi <strong>VEO3 Launcher</strong> (<code>veo3pro://open-profile</code>) để mở Chrome profile
+        <strong>Mở Chrome</strong> gọi <strong>AutoMedia Launcher</strong> (<code>veo3pro://open-profile</code>) để mở Chrome profile
         riêng — đăng nhập Gmail Ultra trong profile đó. Cần cài launcher một lần trên Windows. File <code>.bat</code> chỉ có trong
         menu ⋮ nếu cần dự phòng.
       </p>
@@ -446,17 +446,17 @@ export default function ProfileGmailUltraPanel({
           <div
             className="pgu-modal pgu-modal--launcher"
             role="dialog"
-            aria-label="Cài VEO3 Launcher"
+            aria-label="Cài AutoMedia Launcher"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="pgu-modal-head">
-              <h3 style={{ margin: 0 }}>VEO3 Launcher</h3>
+              <h3 style={{ margin: 0 }}>AutoMedia Launcher</h3>
               <button type="button" className="btn btn-secondary" disabled={launcherBusy} onClick={() => setLauncherModal(null)}>
                 Đóng
               </button>
             </div>
             <p style={{ margin: '0.5rem 0 1rem', lineHeight: 1.55 }}>
-              Bạn cần cài VEO3 Launcher một lần để mở Chrome trực tiếp.
+              Bạn cần cài AutoMedia Launcher một lần để mở Chrome trực tiếp.
               <br />
               <span className="hint">
                 Giải nén ZIP → chạy <code>install.bat</code> (Run as administrator nếu bị chặn) → bấm «Tôi đã cài, thử lại».
@@ -465,7 +465,7 @@ export default function ProfileGmailUltraPanel({
             </p>
             <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-primary" disabled={launcherBusy} onClick={handleLauncherDownload}>
-                {launcherBusy ? 'Đang xử lý…' : 'Tải VEO3 Launcher'}
+                {launcherBusy ? 'Đang xử lý…' : 'Tải AutoMedia Launcher'}
               </button>
               <button type="button" className="btn btn-secondary" disabled={launcherBusy} onClick={handleLauncherRetry}>
                 Tôi đã cài, thử lại

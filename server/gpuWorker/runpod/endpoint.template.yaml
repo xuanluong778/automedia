@@ -1,0 +1,30 @@
+# RunPod Serverless template notes (fill via console / API — do not commit secrets)
+#
+# Recommended:
+#   GPU: NVIDIA GeForce RTX 4090 (24GB) or RTX 5090 (32GB)
+#   Workers Min: 0   (scale-to-zero)
+#   Workers Max: 1   (benchmark phase — cost safe)
+#   Idle Timeout: 10–30s after last request (provider default OK)
+#   Execution Timeout: 900–1200s (Wan 5B ~minutes on 4090)
+#   FlashBoot: ON if available
+#   Network Volume: mount at /runpod-volume containing Wan2.2-TI2V-5B
+#
+# Container start command (HTTP worker mode — preferred for AutoMedia):
+#   /entrypoint.sh
+#
+# Env (Secrets):
+#   GPU_WORKER_TOKEN=<long random>
+#   GPU_WORKER_ENGINE=wan
+#   WAN_REPO_DIR=/opt/Wan2.2
+#   WAN_CKPT_DIR=/runpod-volume/Wan2.2-TI2V-5B
+#   GPU_WORKER_PUBLIC_URL=https://<endpoint>.proxy.runpod.net
+#   GPU_HOURLY_COST_USD=<your rate>
+#   RUNPOD_DOWNLOAD_WEIGHTS=0
+#
+# AutoMedia VPS (.env) — ONLY after PASS, not now:
+#   # WAN_SELFHOST_ENABLED=1
+#   # WAN_SELFHOST_URL=https://<endpoint>
+#   # GPU_WORKER_TOKEN=<same>
+
+name: automedia-wan5b-serverless
+version: 1

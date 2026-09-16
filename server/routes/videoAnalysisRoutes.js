@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { analyzeVideoFromBufferGemini, analyzeVideoFromUrlGemini } from '../services/videoAnalysisGemini.js';
 import { getProxyUrlFromReq } from '../services/proxyService.js';
+import { withAiCredit } from '../middleware/withAiCredit.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -27,8 +28,9 @@ export function createVideoAnalysisRouter({ getApiKey } = {}) {
     return k;
   };
 
-  r.post('/url', async (req, res) => {
-    try {
+  r.post(
+    '/url',
+    withAiCredit('video_analysis', async (req, res) => {
       const url = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
       const notes = typeof req.body?.notes === 'string' ? req.body.notes : '';
       if (!url || !/^https?:\/\//i.test(url)) {
@@ -38,11 +40,8 @@ export function createVideoAnalysisRouter({ getApiKey } = {}) {
       const proxyUrl = getProxyUrlFromReq(req);
       const result = await analyzeVideoFromUrlGemini(apiKey, url, notes, { proxyUrl });
       res.json({ ok: true, result });
-    } catch (e) {
-      console.error('[video-analysis]', e);
-      res.status(500).json({ error: e.message || 'Phân tích thất bại.' });
-    }
-  });
+    }),
+  );
 
   r.post(
     '/upload',
@@ -54,23 +53,20 @@ export function createVideoAnalysisRouter({ getApiKey } = {}) {
         next();
       });
     },
-    async (req, res) => {
-      try {
-        const file = req.file;
-        if (!file?.buffer?.length) {
-          return res.status(400).json({ error: 'Thiếu file video.' });
-        }
-        const notes = typeof req.body?.notes === 'string' ? req.body.notes : '';
-        const mime = file.mimetype === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
-        const apiKey = getGeminiKey(req);
-        const proxyUrl = getProxyUrlFromReq(req);
-        const result = await analyzeVideoFromBufferGemini(apiKey, file.buffer, mime, file.originalname, notes, { proxyUrl });
-        res.json({ ok: true, result });
-      } catch (e) {
-        console.error('[video-analysis upload]', e);
-        res.status(500).json({ error: e.message || 'Phân tích thất bại.' });
+    withAiCredit('video_analysis', async (req, res) => {
+      const file = req.file;
+      if (!file?.buffer?.length) {
+        return res.status(400).json({ error: 'Thiếu file video.' });
       }
-    },
+      const notes = typeof req.body?.notes === 'string' ? req.body.notes : '';
+      const mime = file.mimetype === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
+      const apiKey = getGeminiKey(req);
+      const proxyUrl = getProxyUrlFromReq(req);
+      const result = await analyzeVideoFromBufferGemini(apiKey, file.buffer, mime, file.originalname, notes, {
+        proxyUrl,
+      });
+      res.json({ ok: true, result });
+    }),
   );
 
   return r;

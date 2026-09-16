@@ -16,6 +16,14 @@ import {
 } from '../services/youtubeSeoGeminiService.js';
 import { generateThumbnailPromptTextGemini, generateLogoPromptTextGemini } from '../services/youtubeSeoGeminiService.js';
 import { getProxyUrlFromReq } from '../services/proxyService.js';
+import { withAiCredit } from '../middleware/withAiCredit.js';
+
+const meterSeo = (handler, units = 1) =>
+  withAiCredit('text_generation', handler, { provider: 'gemini', model: 'seo', units });
+const meterSeoImage = (handler) =>
+  withAiCredit('image_generation', handler, { provider: 'openai', model: 'image', units: 1 });
+const meterSeoImagePrompt = (handler) =>
+  withAiCredit('text_generation', handler, { provider: 'gemini', model: 'seo-image-prompt', units: 1 });
 
 const imageMimeFilter = (_req, file, cb) => {
   const mime = file.mimetype || '';
@@ -82,22 +90,20 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
   };
 
   /** Bước 1: chỉ 10 tiêu đề */
-  r.post('/generate', async (req, res) => {
-    try {
+  r.post(
+    '/generate',
+    meterSeo(async (req, res) => {
       const ctx = readCtx(req);
       const apiKey = getGeminiKey(req);
       const titles = await generateTitlesBundleGemini(apiKey, ctx, { proxyUrl: getProxyUrlFromReq(req) });
-      const data = { titles };
-      res.json({ ok: true, data });
-    } catch (e) {
-      console.error('[youtube-seo generate]', e);
-      res.status(500).json({ error: e.message || 'Tạo tiêu đề thất bại.' });
-    }
-  });
+      res.json({ ok: true, data: { titles } });
+    }),
+  );
 
   /** Bước 2: mô tả, tag, comment, slug — cần selectedTitle */
-  r.post('/generate-rest', async (req, res) => {
-    try {
+  r.post(
+    '/generate-rest',
+    meterSeo(async (req, res) => {
       const ctx = readCtx(req, { requireSelectedTitle: true });
       const apiKey = getGeminiKey(req);
       const proxyUrl = getProxyUrlFromReq(req);
@@ -108,16 +114,13 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
         generateCommentBundleGemini(apiKey, { ...ctx, selectedTitle: t }, { proxyUrl }),
         generateFilenameSlugGemini(apiKey, { ...ctx, selectedTitle: t }, { proxyUrl }),
       ]);
-      const data = { description, tags, comment, filename };
-      res.json({ ok: true, data });
-    } catch (e) {
-      console.error('[youtube-seo generate-rest]', e);
-      res.status(500).json({ error: e.message || 'Tạo mô tả / nội dung thất bại.' });
-    }
-  });
+      res.json({ ok: true, data: { description, tags, comment, filename } });
+    }, 4),
+  );
 
-  r.post('/regenerate', async (req, res) => {
-    try {
+  r.post(
+    '/regenerate',
+    meterSeo(async (req, res) => {
       const section = typeof req.body?.section === 'string' ? req.body.section.trim() : '';
       const ctx = readCtx(req);
       const apiKey = getGeminiKey(req);
@@ -147,14 +150,12 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
           return res.status(400).json({ error: 'section không hợp lệ.' });
       }
       res.json({ ok: true, data: partial });
-    } catch (e) {
-      console.error('[youtube-seo regenerate]', e);
-      res.status(500).json({ error: e.message || 'Tạo lại thất bại.' });
-    }
-  });
+    }),
+  );
 
-  r.post('/competitor', async (req, res) => {
-    try {
+  r.post(
+    '/competitor',
+    meterSeo(async (req, res) => {
       const kind = typeof req.body?.kind === 'string' ? req.body.kind.trim() : '';
       if (!['category', 'tags', 'insights'].includes(kind)) {
         return res.status(400).json({ error: 'kind phải là category, tags hoặc insights.' });
@@ -163,22 +164,24 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
       const competitorUrl =
         typeof req.body?.competitorUrl === 'string' ? req.body.competitorUrl.trim() : ctx.competitorUrl;
       const apiKey = getGeminiKey(req);
-      const analysis = await competitorAnalysisGemini(apiKey, {
-        kind,
-        competitorUrl,
-        keyword: ctx.keyword,
-        topic: ctx.topic,
-        languageLabel: ctx.languageLabel,
-      }, { proxyUrl: getProxyUrlFromReq(req) });
+      const analysis = await competitorAnalysisGemini(
+        apiKey,
+        {
+          kind,
+          competitorUrl,
+          keyword: ctx.keyword,
+          topic: ctx.topic,
+          languageLabel: ctx.languageLabel,
+        },
+        { proxyUrl: getProxyUrlFromReq(req) },
+      );
       res.json({ ok: true, kind, analysis });
-    } catch (e) {
-      console.error('[youtube-seo competitor]', e);
-      res.status(500).json({ error: e.message || 'Phân tích thất bại.' });
-    }
-  });
+    }),
+  );
 
-  r.post('/thumbnail-prompt', async (req, res) => {
-    try {
+  r.post(
+    '/thumbnail-prompt',
+    meterSeoImagePrompt(async (req, res) => {
       const ctx = readCtx(req);
       const apiKey = getGeminiKey(req);
       const selectedTitle =
@@ -188,48 +191,52 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
       const styleId = typeof req.body?.style === 'string' ? req.body.style.trim() : 'realistic';
       const rawAspectRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio.trim() : '';
       const aspectRatio = rawAspectRatio === '9:16' ? '9:16' : rawAspectRatio === '1:1' ? '1:1' : '16:9';
-      const imagePrompt = await generateThumbnailPromptTextGemini(apiKey, {
-        languageLabel: ctx.languageLabel,
-        keyword: ctx.keyword,
-        topic: ctx.topic,
-        selectedTitle,
-        ideaPrompt,
-        overlayText,
-        styleId,
-        aspectRatio,
-      }, { proxyUrl: getProxyUrlFromReq(req) });
+      const imagePrompt = await generateThumbnailPromptTextGemini(
+        apiKey,
+        {
+          languageLabel: ctx.languageLabel,
+          keyword: ctx.keyword,
+          topic: ctx.topic,
+          selectedTitle,
+          ideaPrompt,
+          overlayText,
+          styleId,
+          aspectRatio,
+        },
+        { proxyUrl: getProxyUrlFromReq(req) },
+      );
       res.json({ ok: true, imagePrompt });
-    } catch (e) {
-      console.error('[youtube-seo thumbnail-prompt]', e);
-      res.status(500).json({ error: e.message || 'Sinh prompt ảnh thất bại.' });
-    }
-  });
+    }),
+  );
 
-  r.post('/logo-prompt', async (req, res) => {
-    try {
+  r.post(
+    '/logo-prompt',
+    meterSeoImagePrompt(async (req, res) => {
       const ctx = readCtx(req);
       const apiKey = getGeminiKey(req);
       const logoIdea = typeof req.body?.logoIdea === 'string' ? req.body.logoIdea.trim() : '';
       const logoText = typeof req.body?.logoText === 'string' ? req.body.logoText.trim() : '';
       const brandName = typeof req.body?.brandName === 'string' ? req.body.brandName.trim() : '';
-      const imagePrompt = await generateLogoPromptTextGemini(apiKey, {
-        languageLabel: ctx.languageLabel,
-        keyword: ctx.keyword,
-        brandName,
-        logoIdea,
-        logoText,
-        topic: ctx.topic,
-        selectedTitle: ctx.selectedTitle,
-      }, { proxyUrl: getProxyUrlFromReq(req) });
+      const imagePrompt = await generateLogoPromptTextGemini(
+        apiKey,
+        {
+          languageLabel: ctx.languageLabel,
+          keyword: ctx.keyword,
+          brandName,
+          logoIdea,
+          logoText,
+          topic: ctx.topic,
+          selectedTitle: ctx.selectedTitle,
+        },
+        { proxyUrl: getProxyUrlFromReq(req) },
+      );
       res.json({ ok: true, imagePrompt });
-    } catch (e) {
-      console.error('[youtube-seo logo-prompt]', e);
-      res.status(500).json({ error: e.message || 'Sinh prompt logo thất bại.' });
-    }
-  });
+    }),
+  );
 
-  r.post('/logo', async (req, res) => {
-    try {
+  r.post(
+    '/logo',
+    meterSeoImage(async (req, res) => {
       const ctx = readCtx(req);
       const logoIdea = typeof req.body?.logoIdea === 'string' ? req.body.logoIdea.trim() : '';
       const logoText = typeof req.body?.logoText === 'string' ? req.body.logoText.trim() : '';
@@ -247,11 +254,8 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
         clientOptsFromReq(req),
       );
       res.json({ ok: true, imageBase64: b64, mimeType: 'image/png', revisedPrompt });
-    } catch (e) {
-      console.error('[youtube-seo logo]', e);
-      res.status(500).json({ error: e.message || 'Sinh logo thất bại.' });
-    }
-  });
+    }),
+  );
 
   r.post(
     '/thumbnail',
@@ -263,27 +267,27 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
         next();
       });
     },
-    async (req, res) => {
-      try {
-        const keyword = typeof req.body?.keyword === 'string' ? req.body.keyword.trim() : '';
-        if (!keyword) return res.status(400).json({ error: 'Thiếu keyword.' });
-        const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : '';
-        const language = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
-        const languageLabel = LANG_LABEL[language] || language || 'English';
-        const ideaPrompt = typeof req.body?.ideaPrompt === 'string' ? req.body.ideaPrompt.trim() : '';
-        const overlayText = typeof req.body?.overlayText === 'string' ? req.body.overlayText.trim() : '';
-        const legacy = typeof req.body?.thumbnailPrompt === 'string' ? req.body.thumbnailPrompt.trim() : '';
-        const userPrompt = [ideaPrompt, overlayText ? `Văn bản trên thumbnail (dễ đọc): ${overlayText}` : '', legacy]
-          .filter(Boolean)
-          .join('\n\n');
-        const styleId = typeof req.body?.style === 'string' ? req.body.style.trim() : 'realistic';
-        const rawAspectRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio.trim() : '';
-        const aspectRatio = rawAspectRatio === '9:16' ? '9:16' : rawAspectRatio === '1:1' ? '1:1' : '16:9';
-        const selectedTitle =
-          typeof req.body?.selectedTitle === 'string' ? req.body.selectedTitle.trim().slice(0, 500) : '';
-        const files = Array.isArray(req.files) ? req.files : [];
-        const file = files[0];
-        const { b64, revisedPrompt } = await generateThumbnail({
+    meterSeoImage(async (req, res) => {
+      const keyword = typeof req.body?.keyword === 'string' ? req.body.keyword.trim() : '';
+      if (!keyword) return res.status(400).json({ error: 'Thiếu keyword.' });
+      const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : '';
+      const language = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const languageLabel = LANG_LABEL[language] || language || 'English';
+      const ideaPrompt = typeof req.body?.ideaPrompt === 'string' ? req.body.ideaPrompt.trim() : '';
+      const overlayText = typeof req.body?.overlayText === 'string' ? req.body.overlayText.trim() : '';
+      const legacy = typeof req.body?.thumbnailPrompt === 'string' ? req.body.thumbnailPrompt.trim() : '';
+      const userPrompt = [ideaPrompt, overlayText ? `Văn bản trên thumbnail (dễ đọc): ${overlayText}` : '', legacy]
+        .filter(Boolean)
+        .join('\n\n');
+      const styleId = typeof req.body?.style === 'string' ? req.body.style.trim() : 'realistic';
+      const rawAspectRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio.trim() : '';
+      const aspectRatio = rawAspectRatio === '9:16' ? '9:16' : rawAspectRatio === '1:1' ? '1:1' : '16:9';
+      const selectedTitle =
+        typeof req.body?.selectedTitle === 'string' ? req.body.selectedTitle.trim().slice(0, 500) : '';
+      const files = Array.isArray(req.files) ? req.files : [];
+      const file = files[0];
+      const { b64, revisedPrompt } = await generateThumbnail(
+        {
           keyword,
           topic,
           languageLabel,
@@ -293,13 +297,11 @@ export function createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseU
           referenceBuffer: file?.buffer,
           referenceMime: file?.mimetype,
           selectedTitle: selectedTitle || undefined,
-        }, clientOptsFromReq(req));
-        res.json({ ok: true, imageBase64: b64, mimeType: 'image/png', revisedPrompt });
-      } catch (e) {
-        console.error('[youtube-seo thumbnail]', e);
-        res.status(500).json({ error: e.message || 'Sinh thumbnail thất bại.' });
-      }
-    },
+        },
+        clientOptsFromReq(req),
+      );
+      res.json({ ok: true, imageBase64: b64, mimeType: 'image/png', revisedPrompt });
+    }),
   );
 
   return r;

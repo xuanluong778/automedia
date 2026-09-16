@@ -33,18 +33,19 @@ function wrap(stageKey, runner, getApiKey) {
 }
 
 export function registerFlowWorkers({ getApiKey }) {
+  // BullMQ >=5 disallows ':' in queue names
   const runners = [
-    { name: 'flow:prompt', stage: 'prompt', fn: runPromptStage, env: 'FLOW_CONCURRENCY_PROMPT', def: 16 },
+    { name: 'flow-prompt', stage: 'prompt', fn: runPromptStage, env: 'FLOW_CONCURRENCY_PROMPT', def: 16 },
     {
-      name: 'flow:storyboard',
+      name: 'flow-storyboard',
       stage: 'storyboard',
       fn: runStoryboardStage,
       env: 'FLOW_CONCURRENCY_STORYBOARD',
       def: 12,
     },
-    { name: 'flow:image', stage: 'image', fn: runImageStage, env: 'FLOW_CONCURRENCY_IMAGE', def: 8 },
-    { name: 'flow:video', stage: 'video', fn: runVideoStage, env: 'FLOW_CONCURRENCY_VIDEO', def: 4 },
-    { name: 'flow:merge', stage: 'merge', fn: runMergeStage, env: 'FLOW_CONCURRENCY_MERGE', def: 4 },
+    { name: 'flow-image', stage: 'image', fn: runImageStage, env: 'FLOW_CONCURRENCY_IMAGE', def: 8 },
+    { name: 'flow-video', stage: 'video', fn: runVideoStage, env: 'FLOW_CONCURRENCY_VIDEO', def: 4 },
+    { name: 'flow-merge', stage: 'merge', fn: runMergeStage, env: 'FLOW_CONCURRENCY_MERGE', def: 4 },
   ];
 
   const workers = runners.map((r) =>

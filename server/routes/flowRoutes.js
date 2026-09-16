@@ -55,6 +55,30 @@ export function createFlowRouter({ getApiKey }) {
         return res.status(503).json({ error: e.message });
       }
 
+      // Soft gate: đủ credit cho bước prompt (per-scene meter trong worker). Không reserve 1 veo cho cả pipeline.
+      let flowQuote = null;
+      try {
+        const { assertCanStartJob } = await import('../services/credit/entitlementService.js');
+        const { quoteForUser } = await import('../services/credit/creditPricing.js');
+        const { resolveVideoPriceCode } = await import('../services/credit/jobCredit.js');
+        assertCanStartJob({
+          userId: req.user.id,
+          priceCode: 'text_generation',
+        });
+        flowQuote = quoteForUser(req.user.id, {
+          tool: 'flow',
+          scenes: Number(req.body?.scenes) || 1,
+          imagesPerScene: Number(req.body?.imagesPerScene) || 2,
+          veoPriceCode: resolveVideoPriceCode({
+            model: veoModel || model,
+            resolution: resolution || '1080p',
+          }),
+        });
+      } catch (e) {
+        const status = e?.status || 402;
+        return res.status(status).json({ error: e.message, code: e.code });
+      }
+
       try {
         await reserveDailyJobSlot(userKey);
       } catch (e) {
@@ -69,11 +93,15 @@ export function createFlowRouter({ getApiKey }) {
           userPrompt: String(prompt).trim(),
           options: {
             userKey,
+            userId: req.user.id,
             proxyUrl: getEffectiveProxyUrlFromReq(req),
             veoModel: veoModel || model || 'veo-3.1-generate-preview',
             aspectRatio: aspectRatio || '16:9',
             resolution: resolution || '1080p',
             imageConcurrency: Math.min(8, Math.max(1, Number(imageConcurrency) || 3)),
+            // Legacy single-reservation removed — per-stage metering via flowCredit
+            creditReservationId: null,
+            perStepMetering: true,
           },
         });
 
@@ -92,11 +120,24 @@ export function createFlowRouter({ getApiKey }) {
         jobId: job.id,
         pollUrl: `/api/flow/job/${job.id}`,
         queueMode: isQueueModeEnabled(),
+        credit: {
+          mode: 'per_step',
+          quote: flowQuote
+            ? {
+                estimatedCredits: flowQuote.reservedCredits,
+                balance: flowQuote.balance,
+                available: flowQuote.available,
+                enough: flowQuote.enough,
+                breakdown: flowQuote.breakdown,
+              }
+            : null,
+        },
         veoPollHint:
-          'Poll GET /api/flow/job/:id for progressPercent & subStep. When generating video, GET /api/veo/status?operation=<veoOperationName> still works.',
+          'Poll job status; credits are reserved per prompt/storyboard/image/veo scene as providers run.',
       });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      console.error('[flow generate]', e);
+      res.status(500).json({ error: e.message || 'Flow generate failed' });
     }
   });
 

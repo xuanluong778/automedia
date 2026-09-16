@@ -48,8 +48,8 @@
   </head>
   <body>
     <h1>Mở Chrome profile <span class="name" id="profileLabel">…</span></h1>
-    <p class="hint">Profile riêng tại <code>C:\VEO3PRO\ChromeProfiles\</code></p>
-    <div class="status" id="status">Đang gọi VEO3 Launcher…</div>
+    <p class="hint">Profile riêng tại <code>C:\AUTOMEDIA\ChromeProfiles\</code></p>
+    <div class="status" id="status">Đang gọi AutoMedia Launcher…</div>
     <div id="actions">
       <button type="button" id="retryBtn">Thử mở lại</button>
       <button type="button" class="sec" id="closeBtn">Đóng</button>
@@ -99,7 +99,7 @@
           if (responded) return;
           responded = true;
           statusEl.textContent =
-            'Chưa nhận được VEO3 Launcher. Cài launcher một lần (install.bat trong ZIP), rồi thử lại.';
+            'Chưa nhận được AutoMedia Launcher. Cài launcher một lần (install.bat trong ZIP), rồi thử lại.';
           statusEl.className = 'status err';
           actionsEl.style.display = 'block';
           notifyParent('veo3:needs-install');
@@ -108,7 +108,7 @@
         function fireProtocol() {
           responded = false;
           statusEl.className = 'status';
-          statusEl.textContent = 'Đang gọi VEO3 Launcher…';
+          statusEl.textContent = 'Đang gọi AutoMedia Launcher…';
           actionsEl.style.display = 'none';
 
           try {

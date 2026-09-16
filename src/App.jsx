@@ -9,8 +9,15 @@ import {
 } from './veoClient.js';
 import AutoFlowPanel from './components/AutoFlowPanel.jsx';
 import AccountPanel from './components/AccountPanel.jsx';
-import ServicePlansPanel from './components/ServicePlansPanel.jsx';
+import PricingPage from './components/PricingPage.jsx';
 import AuthGate from './components/AuthGate.jsx';
+import DesktopDownloadButton from './components/DesktopDownloadButton.jsx';
+import DesktopAppHeader from './components/DesktopAppHeader.jsx';
+import DesktopUpdateBanner from './components/DesktopUpdateBanner.jsx';
+import CreditWalletPanel from './components/CreditWalletPanel.jsx';
+import AdminCreditPanel from './components/AdminCreditPanel.jsx';
+import OrgSeatsPanel from './components/OrgSeatsPanel.jsx';
+import { isAutoMediaDesktopApp } from './desktopDownload.js';
 import PromptStudioPanel from './components/PromptStudioPanel.jsx';
 import VideoAnalysisModule from './components/VideoAnalysisModule.jsx';
 import YoutubeSeoPanel from './components/YoutubeSeoPanel.jsx';
@@ -20,6 +27,17 @@ import VideoMarketingPanel from './components/VideoMarketingPanel.jsx';
 import TextVideoResultsPanel from './components/TextVideoResultsPanel.jsx';
 import { fetchSession, logoutRequest } from './authClient.js';
 import { fetchUserKeyStatus } from './userKeysApi.js';
+import {
+  clearDirectoryHandle,
+  isFileSystemAccessSupported,
+  loadAutoSavePrefs,
+  loadDirectoryHandle,
+  manualDownloadAndComplete,
+  persistDirectoryHandle,
+  pickAutosaveDirectory,
+  saveAutoSavePrefs,
+  tryAutoSaveCompletedVideo,
+} from './autoSaveVideo.js';
 import {
   clearChromeProfileKeys,
   deleteChromePortableProfile,
@@ -43,6 +61,7 @@ const MODELS = [
   { id: 'veo-3.1-generate-preview', label: 'Veo 3.1 — chất lượng cao' },
   { id: 'veo-3.1-fast-generate-preview', label: 'Veo 3.1 Fast' },
   { id: 'veo-3.1-lite-generate-preview', label: 'Veo 3.1 Lite (rẻ hơn, không có 4K)' },
+  { id: 'wan-gpu', label: 'GPU self-host (WAN) — không dùng Gemini', provider: 'wan' },
 ];
 
 const RESOLUTIONS = [
@@ -137,16 +156,16 @@ const TTS_VOICE_PRESETS = [
   { id: 'nam-trung-tinh', label: 'Nam trung tính' },
 ];
 
-const VEO3PRO_VOICE_CODE = 'veo3pro_voice_veo3pro_code';
-const VEO3PRO_VOICE_NAME = 'veo3pro_voice_veo3pro_name';
+const AUTOMEDIA_VOICE_CODE = 'veo3pro_voice_veo3pro_code';
+const AUTOMEDIA_VOICE_NAME = 'veo3pro_voice_veo3pro_name';
 const COMMUNITY_VOICE_CODE = 'veo3pro_voice_community_code';
 const COMMUNITY_VOICE_NAME = 'veo3pro_voice_community_name';
 const ACTIVE_VOICE_SOURCE = 'veo3pro_voice_active_source';
 function readVoiceLibraryPick() {
   try {
     const active = String(localStorage.getItem(ACTIVE_VOICE_SOURCE) || '').trim();
-    const vbeeCode = localStorage.getItem(VEO3PRO_VOICE_CODE) || '';
-    const vbeeName = localStorage.getItem(VEO3PRO_VOICE_NAME) || '';
+    const vbeeCode = localStorage.getItem(AUTOMEDIA_VOICE_CODE) || '';
+    const vbeeName = localStorage.getItem(AUTOMEDIA_VOICE_NAME) || '';
     const commCode = localStorage.getItem(COMMUNITY_VOICE_CODE) || '';
     const commName = localStorage.getItem(COMMUNITY_VOICE_NAME) || '';
 
@@ -309,9 +328,27 @@ const VALID_SECTIONS = new Set([
   'video-split-merge',
   'ecosystem',
   'service-plans',
+  'pricing',
   'account',
   'settings',
 ]);
+
+function readBillingPathNav() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const path = String(window.location.pathname || '').replace(/\/+$/, '') || '/';
+    if (path !== '/account-billing') return null;
+    const sp = new URLSearchParams(window.location.search || '');
+    const tab = String(sp.get('tab') || '').toLowerCase();
+    return {
+      section: 'service-plans',
+      tab: 'form',
+      focusPlan: tab === 'plans' ? 'pro' : '',
+    };
+  } catch {
+    return null;
+  }
+}
 
 function readHashNav() {
   if (typeof window === 'undefined') return null;
@@ -322,8 +359,9 @@ function readHashNav() {
     let s = p.get('s');
     const tRaw = p.get('t') ?? 'form';
     if (s === 'ai-image-prompts') s = 'auto-flow';
+    if (s === 'pricing') s = 'service-plans';
     if (s && VALID_SECTIONS.has(s)) {
-      return { section: s, tab: normalizeStoredTab(s, tRaw) };
+      return { section: s, tab: normalizeStoredTab(s, tRaw), focusPlan: p.get('focus') || '' };
     }
   } catch {
     /* ignore */
@@ -332,6 +370,9 @@ function readHashNav() {
 }
 
 function readStoredNav() {
+  const fromBilling = readBillingPathNav();
+  if (fromBilling) return fromBilling;
+
   const fromHash = readHashNav();
   if (fromHash) return fromHash;
 
@@ -348,15 +389,26 @@ function readStoredNav() {
       /* ignore */
     }
   }
-  if (!raw) return { section: 'text-video', tab: 'form' };
+  if (!raw) return { section: 'text-video', tab: 'form', focusPlan: '' };
   try {
     const j = JSON.parse(raw);
     let sec = j.section === 'ai-image-prompts' ? 'auto-flow' : j.section;
+    if (sec === 'pricing') sec = 'service-plans';
     const section = typeof sec === 'string' && VALID_SECTIONS.has(sec) ? sec : 'text-video';
     const tab = normalizeStoredTab(section, j.tab);
-    return { section, tab };
+    return { section, tab, focusPlan: '' };
   } catch {
-    return { section: 'text-video', tab: 'form' };
+    return { section: 'text-video', tab: 'form', focusPlan: '' };
+  }
+}
+
+function navigateAccountBillingPlans() {
+  try {
+    if (typeof window !== 'undefined' && window.history?.pushState) {
+      window.history.pushState(null, '', '/account-billing?tab=plans');
+    }
+  } catch {
+    /* ignore */
   }
 }
 
@@ -389,6 +441,7 @@ export default function App() {
   const navBoot = useMemo(() => readStoredNav(), []);
   const [section, setSection] = useState(navBoot.section);
   const [tab, setTab] = useState(navBoot.tab);
+  const [pricingFocusPlan, setPricingFocusPlan] = useState(() => String(navBoot.focusPlan || ''));
   const navLiveRef = useRef({ section: navBoot.section, tab: navBoot.tab });
   navLiveRef.current = { section, tab };
   const [health, setHealth] = useState({ ok: false, hasApiKey: false });
@@ -432,8 +485,8 @@ export default function App() {
   const [videoUrl, setVideoUrl] = useState(null);
   const [lastOperation, setLastOperation] = useState('');
   const [lastApiSourceLabel, setLastApiSourceLabel] = useState('');
-  const [outputDir, setOutputDir] = useState('C:\\Users\\Public\\Videos\\Veo3Output');
-  const [imageOutputDir, setImageOutputDir] = useState('C:\\Users\\Public\\Pictures\\Veo3Output');
+  const [outputDir, setOutputDir] = useState('');
+  const [imageOutputDir, setImageOutputDir] = useState('');
   const [savedVideos, setSavedVideos] = useState([]);
   const [activePreview, setActivePreview] = useState(null);
   const [sidebarAccountOpen, setSidebarAccountOpen] = useState(false);
@@ -449,16 +502,132 @@ export default function App() {
   const [textVideoResultRun, setTextVideoResultRun] = useState(null);
   /** Tăng khi cần cuộn tới Kết quả → tab Videos (nút «Xem video», Lịch sử…). */
   const [textVideoFocusVideosNonce, setTextVideoFocusVideosNonce] = useState(0);
+  const [autoSavePrefs, setAutoSavePrefs] = useState(() => loadAutoSavePrefs());
+  const [fsAccessSupported] = useState(() => isFileSystemAccessSupported());
+  /** Pending manual downloads when autosave FS fails / browser blocks auto <a download>. */
+  const [pendingManualAutosaves, setPendingManualAutosaves] = useState([]);
   const savedUrlsRef = useRef(new Set());
   const cancelRef = useRef(false);
   const requestAbortRef = useRef(null);
   const sidebarAccountRef = useRef(null);
   const videoDirHandleRef = useRef(null);
   const imageDirHandleRef = useRef(null);
+  const autosaveDirHandleRef = useRef(null);
 
   const appendLog = useCallback((line) => {
     setLogs((prev) => `${prev}${new Date().toLocaleTimeString('vi-VN')} — ${line}\n`);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const handle = await loadDirectoryHandle();
+      if (cancelled || !handle) return;
+      autosaveDirHandleRef.current = handle;
+      setAutoSavePrefs((prev) => {
+        if (prev.folderLabel) return prev;
+        const next = saveAutoSavePrefs({ ...prev, folderLabel: handle.name || prev.folderLabel });
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const autoSaveAfterComplete = useCallback(
+    async (blob, filename, dedupeKey) => {
+      try {
+        const result = await tryAutoSaveCompletedVideo({
+          blob,
+          filename,
+          dedupeKey,
+          enabled: Boolean(autoSavePrefs.enabled),
+          directoryHandle: autosaveDirHandleRef.current,
+          onLog: appendLog,
+        });
+        if (result?.status === 'needs_manual' || result?.status === 'failed') {
+          const id = String(result.dedupeKey || dedupeKey || '').trim();
+          if (!id || !blob) return result;
+          setPendingManualAutosaves((prev) => {
+            if (prev.some((x) => x.id === id)) return prev;
+            return [
+              {
+                id,
+                name: result.fileName || filename,
+                blob,
+                reason: result.reason || result.status,
+                createdAt: Date.now(),
+              },
+              ...prev,
+            ].slice(0, 20);
+          });
+        }
+        return result;
+      } catch (e) {
+        appendLog(`Autosave lỗi: ${e?.message || e}`);
+        return { status: 'failed', reason: 'exception' };
+      }
+    },
+    [autoSavePrefs.enabled, appendLog],
+  );
+
+  const handleManualAutosaveDownload = useCallback(
+    async (item) => {
+      try {
+        await manualDownloadAndComplete({
+          blob: item.blob,
+          filename: item.name,
+          dedupeKey: item.id,
+          onLog: appendLog,
+        });
+        setPendingManualAutosaves((prev) => prev.filter((x) => x.id !== item.id));
+      } catch (e) {
+        window.alert(e?.message || 'Tải thủ công thất bại.');
+      }
+    },
+    [appendLog],
+  );
+
+  const handleManualAutosaveRetry = useCallback(
+    async (item) => {
+      const result = await autoSaveAfterComplete(item.blob, item.name, item.id);
+      if (result?.status === 'saved') {
+        setPendingManualAutosaves((prev) => prev.filter((x) => x.id !== item.id));
+      }
+    },
+    [autoSaveAfterComplete],
+  );
+
+  const dismissManualAutosave = useCallback((id) => {
+    setPendingManualAutosaves((prev) => prev.filter((x) => x.id !== id));
+  }, []);
+
+  const pickAutosaveFolder = useCallback(async () => {
+    try {
+      const handle = await pickAutosaveDirectory();
+      autosaveDirHandleRef.current = handle;
+      // Keep form path label in sync when user also uses the create-form folder field.
+      videoDirHandleRef.current = handle;
+      setOutputDir(handle.name || '');
+      const next = saveAutoSavePrefs({
+        enabled: true,
+        folderLabel: handle.name || 'Thư mục đã chọn',
+      });
+      setAutoSavePrefs(next);
+      appendLog(`Autosave: đã chọn thư mục «${handle.name}».`);
+    } catch (e) {
+      if (e?.name === 'AbortError') return;
+      window.alert(e?.message || 'Không chọn được thư mục lưu video.');
+    }
+  }, [appendLog]);
+
+  const clearAutosaveFolder = useCallback(async () => {
+    autosaveDirHandleRef.current = null;
+    await clearDirectoryHandle();
+    const next = saveAutoSavePrefs({ ...autoSavePrefs, folderLabel: '', enabled: false });
+    setAutoSavePrefs(next);
+  }, [autoSavePrefs]);
 
   useEffect(() => {
     if (section === 'text-video' && tab === 'logs') {
@@ -469,7 +638,7 @@ export default function App() {
   const pickDirectoryPath = useCallback(async (setPath, handleRef) => {
     if (typeof window === 'undefined' || !window.showDirectoryPicker) {
       window.alert(
-        'Trình duyệt không hỗ trợ chọn thư mục (thử Chrome hoặc Edge, trên HTTPS hoặc localhost). Bạn vẫn có thể gõ đường dẫn đầy đủ vào ô.',
+        'Trình duyệt không hỗ trợ chọn thư mục (thử Chrome hoặc Edge, trên HTTPS hoặc localhost). Dùng Cài đặt → Tự động lưu video khi cần lưu MP4.',
       );
       return;
     }
@@ -483,6 +652,16 @@ export default function App() {
         /* một số môi trường không có API quyền */
       }
       setPath(handle.name);
+      // Sync with autosave when picking the video output folder from the create form.
+      if (handleRef === videoDirHandleRef) {
+        autosaveDirHandleRef.current = handle;
+        try {
+          await persistDirectoryHandle(handle);
+        } catch {
+          /* ignore */
+        }
+        setAutoSavePrefs((prev) => saveAutoSavePrefs({ ...prev, folderLabel: handle.name || prev.folderLabel }));
+      }
     } catch (e) {
       if (e?.name !== 'AbortError') console.warn(e);
     }
@@ -515,8 +694,8 @@ export default function App() {
         localStorage.setItem(COMMUNITY_VOICE_CODE, v.voiceCode);
         localStorage.setItem(COMMUNITY_VOICE_NAME, v.name || v.voiceCode);
       } else {
-        localStorage.setItem(VEO3PRO_VOICE_CODE, v.voiceCode);
-        localStorage.setItem(VEO3PRO_VOICE_NAME, v.name || v.voiceCode);
+        localStorage.setItem(AUTOMEDIA_VOICE_CODE, v.voiceCode);
+        localStorage.setItem(AUTOMEDIA_VOICE_NAME, v.name || v.voiceCode);
       }
       window.dispatchEvent(new Event('veo3pro-voice-pick'));
     } catch {
@@ -752,10 +931,22 @@ export default function App() {
   const effectiveHasOpenAiKey = Boolean(health.hasOpenAiKey || keyStatus.hasOpenAi);
 
   useEffect(() => {
-    // Load per-user key status (never loads plaintext).
+    // Only after login — avoids console 401 from /api/user-keys/status on AuthGate.
+    if (!sessionUser?.id) {
+      setKeyStatus({ hasGemini: false, hasOpenAi: false, hasBaseUrl: false });
+      return undefined;
+    }
+    let live = true;
     fetchUserKeyStatus()
-      .then((s) => setKeyStatus(s))
-      .catch(() => setKeyStatus({ hasGemini: false, hasOpenAi: false, hasBaseUrl: false }));
+      .then((s) => {
+        if (live) setKeyStatus(s);
+      })
+      .catch(() => {
+        if (live) setKeyStatus({ hasGemini: false, hasOpenAi: false, hasBaseUrl: false });
+      });
+    return () => {
+      live = false;
+    };
   }, [sessionUser?.id]);
 
   useEffect(() => {
@@ -810,7 +1001,7 @@ export default function App() {
             savedUrlsRef.current.add(src);
             return {
               id: item.id,
-              name: item.name || 'veo3pro-video.mp4',
+              name: item.name || 'automedia-video.mp4',
               createdAt: Number(item.createdAt || Date.now()),
               src,
             };
@@ -845,7 +1036,7 @@ export default function App() {
     return () => document.removeEventListener('mousedown', onDocMouseDown);
   }, []);
 
-  const showMainHeaderClose = ['account', 'settings', 'service-plans', 'ecosystem', 'youtube-seo'].includes(section);
+  const showMainHeaderClose = ['account', 'settings', 'service-plans', 'pricing', 'ecosystem', 'youtube-seo'].includes(section);
 
   const closePanelFromMenu = useCallback(() => {
     setSection('text-video');
@@ -881,6 +1072,13 @@ export default function App() {
           ? promptTrim
           : `[Phong cách video: ${vStyle.label}]\n${promptTrim}`;
       const canUseUltra = Boolean(videoPrefs?.preferUltraProfile && String(videoPrefs?.preferredProfileSlug || '').trim());
+      const useGpu = model === 'wan-gpu';
+      if (useGpu && mode !== 'text') {
+        appendLog('GPU self-host hiện chỉ hỗ trợ Text to Video. Chọn tab Text to Video hoặc đổi lại model Veo.');
+        setRunError('GPU self-host hiện chỉ hỗ trợ Text to Video.');
+        setBusy(false);
+        return;
+      }
       const body = {
         model,
         prompt: promptForApi,
@@ -888,6 +1086,7 @@ export default function App() {
         resolution,
         language,
         mode,
+        ...(useGpu ? { provider: 'wan' } : {}),
       };
 
       if (mode === 'image') {
@@ -924,9 +1123,10 @@ export default function App() {
               Math.max(1, Math.floor(Number.parseInt(String(textVideoSceneInput).trim(), 10)) || 1),
             )
           : 1;
-      const countsAsMultiScene = section === 'text-video' && mode === 'text' && textSceneCount > 1;
+      const countsAsMultiScene = section === 'text-video' && mode === 'text' && textSceneCount > 1 && !useGpu;
+      const clipCount = useGpu ? 1 : textSceneCount;
 
-      if (canUseUltra) {
+      if (canUseUltra && !useGpu) {
         appendLog('Ưu tiên Gmail Ultra (profile) — đang tạo video nền (không mở tab Gemini)...');
         const ultraSceneHint =
           countsAsMultiScene
@@ -1085,7 +1285,7 @@ export default function App() {
             ).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
             const saved = {
               id: crypto.randomUUID(),
-              name: `veo3pro-ultra-${stamp}.mp4`,
+              name: `automedia-ultra-${stamp}.mp4`,
               createdAt: Date.now(),
               mimeType: blob.type || 'video/mp4',
               blob,
@@ -1094,6 +1294,7 @@ export default function App() {
             const savedUrl = URL.createObjectURL(blob);
             savedUrlsRef.current.add(savedUrl);
             setSavedVideos((prev) => [{ id: saved.id, name: saved.name, createdAt: saved.createdAt, src: savedUrl }, ...prev]);
+            await autoSaveAfterComplete(blob, saved.name, saved.id);
             if (section === 'text-video' && mode === 'text') {
               setTextVideoResultRun((prev) =>
                 prev?.viaUltra
@@ -1182,7 +1383,7 @@ export default function App() {
       };
 
       const pollOneVeoOperation = async (op) => {
-        const maxWait = 45 * 60 * 1000;
+        const maxWait = useGpu ? 100 * 60 * 1000 : 45 * 60 * 1000;
         const startedPoll = Date.now();
         while (Date.now() - startedPoll < maxWait) {
           if (cancelRef.current) {
@@ -1230,7 +1431,7 @@ export default function App() {
           }
         }
         setProgressPct(0);
-        appendLog('Hết thời gian chờ (45 phút). Kiểm tra lại trên Google AI Studio.');
+        appendLog(useGpu ? 'Hết thời gian chờ GPU (100 phút). Worker có thể đang tải model.' : 'Hết thời gian chờ (45 phút). Kiểm tra lại trên Google AI Studio.');
         return null;
       };
 
@@ -1238,9 +1439,26 @@ export default function App() {
 
       if (countsAsMultiScene) {
         appendLog(`Phân cảnh: ${textSceneCount} (mỗi cảnh ~8 giây — gửi Veo lần lượt).`);
+      } else if (useGpu) {
+        appendLog('GPU self-host: một clip WAN, không gọi Gemini để tách phân cảnh.');
       }
 
-      if (section === 'text-video' && mode === 'text') {
+      if (section === 'text-video' && mode === 'text' && useGpu) {
+        setTextVideoResultRun({
+          runId: crypto.randomUUID(),
+          updatedAt: Date.now(),
+          baseUserPrompt: promptTrim,
+          styleLabel: vStyle.label,
+          model,
+          resolution,
+          aspectRatio,
+          language,
+          durationSecDefault: null,
+          viaUltra: false,
+          castLoading: false,
+          scenes: [{ index: 1, total: 1, promptFull: promptForApi, status: 'pending' }],
+        });
+      } else if (section === 'text-video' && mode === 'text') {
         const textVideoRunId = crypto.randomUUID();
         const scenes = [];
         for (let i = 1; i <= textSceneCount; i++) {
@@ -1328,7 +1546,7 @@ export default function App() {
         }
       }
 
-      for (let sceneIdx = 1; sceneIdx <= textSceneCount; sceneIdx++) {
+      for (let sceneIdx = 1; sceneIdx <= clipCount; sceneIdx++) {
         if (cancelRef.current) {
           appendLog('Đã hủy yêu cầu tạo video.');
           setProgressPct(0);
@@ -1348,7 +1566,11 @@ export default function App() {
         };
 
         appendLog(
-          countsAsMultiScene ? `Gửi Veo — phân cảnh ${sceneIdx}/${textSceneCount} (~8s)...` : 'Gửi yêu cầu tới Gemini API (Veo)...',
+          useGpu
+            ? 'Gửi GPU self-host (WAN) — không dùng Gemini API key...'
+            : countsAsMultiScene
+              ? `Gửi Veo — phân cảnh ${sceneIdx}/${textSceneCount} (~8s)...`
+              : 'Gửi yêu cầu tới Gemini API (Veo)...',
         );
 
         if (countsAsMultiScene) {
@@ -1367,7 +1589,12 @@ export default function App() {
         }
 
         const startedInfo = await startGeneration(clipBody, { signal: requestAbortRef.current.signal });
-        logVeoStartMeta(startedInfo);
+        if (useGpu || startedInfo?.provider === 'wan') {
+          setLastApiSourceLabel('GPU self-host (WAN)');
+          appendLog('Nguồn video: GPU self-host WAN. Job này không gọi GEMINI_API_KEY.');
+        } else {
+          logVeoStartMeta(startedInfo);
+        }
         const op = startedInfo?.operationName;
         if (!op) {
           if (section === 'text-video' && mode === 'text') {
@@ -1417,7 +1644,7 @@ export default function App() {
         const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(
           now.getHours(),
         ).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
-        const baseName = countsAsMultiScene ? `veo3pro-${stamp}-c${sceneIdx}` : `veo3pro-${stamp}`;
+        const baseName = countsAsMultiScene ? `automedia-${stamp}-c${sceneIdx}` : `automedia-${stamp}`;
         const saved = {
           id: crypto.randomUUID(),
           name: `${baseName}.mp4`,
@@ -1429,6 +1656,7 @@ export default function App() {
         const savedUrl = URL.createObjectURL(blob);
         savedUrlsRef.current.add(savedUrl);
         setSavedVideos((prev) => [{ id: saved.id, name: saved.name, createdAt: saved.createdAt, src: savedUrl }, ...prev]);
+        await autoSaveAfterComplete(blob, saved.name, saved.id);
         if (section === 'text-video' && mode === 'text') {
           setTextVideoResultRun((prev) => {
             if (!prev || prev.viaUltra) return prev;
@@ -1519,7 +1747,7 @@ export default function App() {
     const href = URL.createObjectURL(rec.blob);
     const a = document.createElement('a');
     a.href = href;
-    a.download = rec.name || 'veo3pro-video.mp4';
+    a.download = rec.name || 'automedia-video.mp4';
     a.click();
     URL.revokeObjectURL(href);
   }, []);
@@ -1570,11 +1798,12 @@ export default function App() {
     'text-to-audio': 'Text → Âm thanh',
     'voice-library': 'Thư viện giọng',
     'video-split-merge': 'Cắt & ghép video',
-    ecosystem: 'Hệ sinh thái Google & Veo3 Pro',
-    'service-plans': 'Gói dịch vụ',
+    ecosystem: 'Hệ sinh thái Google & AutoMedia',
+    'service-plans': 'Bảng giá',
+    pricing: 'Bảng giá',
     account: 'Tài khoản',
     settings: 'Cài đặt',
-  }[section] ?? 'VEO3 PRO';
+  }[section] ?? 'AutoMedia';
 
   const sectionHint = {
     'prompt-studio':
@@ -1592,11 +1821,12 @@ export default function App() {
     'youtube-seo': '',
     'characters-map': 'Đặt tên nhân vật, giới, ảnh mặt; sinh block mô tả đồng bộ rồi gán vào Ingredients (3 slot).',
     'text-to-audio': 'Đọc văn bản miễn phí bằng giọng trình duyệt (Web Speech). Xuất file âm thanh chất lượng cao: roadmap.',
-    'voice-library': 'Thư viện giọng Veo3 Pro & cộng đồng; tab Nhân bản giọng để tải file hoặc ghi âm mẫu (xử lý cục bộ trong trình duyệt).',
+    'voice-library': 'Thư viện giọng AutoMedia & cộng đồng; tab Nhân bản giọng để tải file hoặc ghi âm mẫu (xử lý cục bộ trong trình duyệt).',
     'video-split-merge': 'Cắt nhiều clip ngắn & ghép video: cần FFmpeg server — roadmap.',
     ecosystem:
       'Flow: Gemini (prompt) → Imagen / Nano Banana (ảnh) → Veo (video). Độ phân giải, credit và hạn mức phụ thuộc gói Google AI / Workspace.',
-    'service-plans': 'Chọn gói Unlimited — thanh toán chuyển khoản ACB (QR VietQR).',
+    'service-plans': 'Gói SaaS AI Credit — nâng cấp & mua thêm credit.',
+    pricing: 'Gói SaaS AI Credit — nâng cấp & mua thêm credit.',
     account: 'Thông tin đăng ký, gói Free/Pro, mật khẩu và hồ sơ cá nhân.',
     settings: '',
   }[section] ?? '';
@@ -1614,17 +1844,56 @@ export default function App() {
   }
 
   const accountPlanKey = String(sessionUser.plan || 'free').toLowerCase();
-  const accountPlanIsPro = accountPlanKey === 'pro';
-  const accountPlanLabel = accountPlanIsPro ? 'Pro' : 'Free';
+  const accountPlanLabelMap = {
+    free: 'Basic',
+    basic: 'Basic',
+    basic_byok: 'Basic (API riêng)',
+    pro: 'Pro',
+    pro_byok: 'Pro (API riêng)',
+    agency: 'Agency',
+    agency_byok: 'Agency (API riêng)',
+    business: 'Business',
+    business_byok: 'Business (API riêng)',
+  };
+  const accountPlanLabel = accountPlanLabelMap[accountPlanKey] || accountPlanKey;
+  const accountPlanIsPaidTier = ['pro', 'pro_byok', 'agency', 'agency_byok', 'business', 'business_byok'].includes(
+    accountPlanKey,
+  );
+  const accountPlanIsPro = accountPlanIsPaidTier;
+  const showUpgradeProCta = !accountPlanIsPaidTier;
   const accountEmailDisplay = sessionUser.email?.trim() || '—';
+  const accountAvatarLetter = (accountEmailDisplay !== '—' ? accountEmailDisplay : 'A').charAt(0).toUpperCase();
+  const isDesktopApp = isAutoMediaDesktopApp();
+
+  const openBillingPlans = (opts = {}) => {
+    const focusPro = Boolean(opts.focusPro);
+    setPricingFocusPlan(focusPro ? 'pro' : '');
+    if (focusPro) navigateAccountBillingPlans();
+    setSection('service-plans');
+    setSidebarAccountOpen(false);
+  };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isDesktopApp ? 'app-shell--desktop' : ''}`.trim()}>
+      {isDesktopApp && (
+        <DesktopAppHeader
+          onOpenSettings={() => {
+            setSection('settings');
+            setSidebarAccountOpen(false);
+          }}
+          onOpenCredit={() => {
+            setSection('service-plans');
+            setSidebarAccountOpen(false);
+          }}
+        />
+      )}
+      {isDesktopApp && <DesktopUpdateBanner />}
       <aside className="sidebar">
         <div className="brand">
-          <h1>VEO3 PRO</h1>
+          <h1>AUTOMEDIA</h1>
         </div>
 
+        <div className="sidebar-nav-scroll">
         <nav className="nav-section">
           <div className="nav-label">TEXT &amp; Ý TƯỞNG</div>
           <button type="button" className={`nav-btn ${section === 'prompt-studio' ? 'active' : ''}`} onClick={() => setSection('prompt-studio')}>
@@ -1679,39 +1948,47 @@ export default function App() {
 
         <nav className="nav-section">
           <div className="nav-label">CÀI ĐẶT</div>
+          <button type="button" className={`nav-btn ${section === 'service-plans' ? 'active' : ''}`} onClick={() => setSection('service-plans')}>
+            Bảng giá
+          </button>
           <button type="button" className={`nav-btn ${section === 'settings' ? 'active' : ''}`} onClick={() => setSection('settings')}>
             Cài đặt
           </button>
         </nav>
+        </div>
 
         <div className="sidebar-account-wrap" ref={sidebarAccountRef}>
           <button
             type="button"
             className="sidebar-account-trigger"
-            aria-label={`Tài khoản ${accountEmailDisplay}, gói ${accountPlanLabel}`}
+            aria-label={`Tài khoản, gói ${accountPlanLabel}`}
             aria-expanded={sidebarAccountOpen}
             onClick={() => setSidebarAccountOpen((v) => !v)}
           >
+            <span className="sidebar-account-avatar" aria-hidden="true">
+              {accountAvatarLetter}
+            </span>
+            <span className="sidebar-account-trigger-label">Tài khoản</span>
             <span className="sidebar-account-trigger-main">
-              <span className="sidebar-account-trigger-email">{accountEmailDisplay}</span>
               <span className={`sidebar-account-plan-badge ${accountPlanIsPro ? 'is-pro' : 'is-free'}`}>{accountPlanLabel}</span>
             </span>
             <span className={`sidebar-account-arrow ${sidebarAccountOpen ? 'open' : ''}`} aria-hidden="true">
-              ▴
+              ▼
             </span>
           </button>
           {sidebarAccountOpen && (
-            <div className="sidebar-account-popup">
-              <div className="sidebar-popup-user" aria-hidden="true">
+            <div className="sidebar-account-popup" role="menu" aria-label="Menu tài khoản">
+              <div className="sidebar-popup-user">
                 <span className="sidebar-popup-user-email">{accountEmailDisplay}</span>
                 <span className={`sidebar-account-plan-badge ${accountPlanIsPro ? 'is-pro' : 'is-free'}`}>{accountPlanLabel}</span>
               </div>
-              <button type="button" className="sidebar-popup-item" onClick={() => { setSection('account'); setSidebarAccountOpen(false); }}>
+              <button type="button" className="sidebar-popup-item" role="menuitem" onClick={() => { setSection('account'); setSidebarAccountOpen(false); }}>
                 Tài khoản
               </button>
               <button
                 type="button"
                 className="sidebar-popup-item"
+                role="menuitem"
                 onClick={() => {
                   setSection('text-video');
                   setTab('form');
@@ -1721,12 +1998,30 @@ export default function App() {
               >
                 Lịch sử
               </button>
-              <button type="button" className="sidebar-popup-item" onClick={() => { setSection('service-plans'); setSidebarAccountOpen(false); }}>
-                Gói dịch vụ
+              <button type="button" className="sidebar-popup-item" role="menuitem" onClick={() => { setSection('service-plans'); setSidebarAccountOpen(false); }}>
+                Bảng giá
               </button>
-              <button type="button" className="sidebar-popup-item danger" onClick={handleLogout}>
+              <button type="button" className="sidebar-popup-item danger" role="menuitem" onClick={handleLogout}>
                 Đăng xuất
               </button>
+              {showUpgradeProCta ? (
+                <button
+                  type="button"
+                  className="sidebar-account-upgrade"
+                  onClick={() => openBillingPlans({ focusPro: true })}
+                >
+                  <span className="sidebar-account-upgrade-title">🚀 Nâng cấp lên Pro</span>
+                  <span className="sidebar-account-upgrade-sub">Mở khóa thêm Credit &amp; tính năng</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="sidebar-account-manage"
+                  onClick={() => openBillingPlans({ focusPro: false })}
+                >
+                  Quản lý gói
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1735,14 +2030,16 @@ export default function App() {
       <div className="main">
         <header className="main-header">
           <div className="main-header-row">
-            <span className="badge">VEO 3.1</span>
-            {showMainHeaderClose && (
-              <button type="button" className="btn btn-secondary main-header-close" onClick={closePanelFromMenu}>
-                Đóng
-              </button>
-            )}
+            <div className="main-header-actions">
+              {!isDesktopApp && <DesktopDownloadButton variant="header" />}
+              {showMainHeaderClose && (
+                <button type="button" className="btn btn-secondary main-header-close" onClick={closePanelFromMenu}>
+                  Đóng
+                </button>
+              )}
+            </div>
           </div>
-          <h2 style={{ marginTop: '0.35rem' }}>{sectionTitle}</h2>
+          <h2 style={{ marginTop: 0 }}>{sectionTitle}</h2>
           <p>{sectionHint}</p>
         </header>
 
@@ -1901,7 +2198,7 @@ export default function App() {
                               <div>{cancelRequested ? 'Đang hủy...' : busy ? 'Đang xử lý' : lastOperation ? 'Đã submit' : 'Chưa submit'}</div>
                               {lastApiSourceLabel ? (
                                 <div style={{ marginTop: '0.15rem', fontSize: '0.78rem', opacity: 0.85 }}>
-                                  API/Profile: <strong>{lastApiSourceLabel}</strong>
+                                  {lastApiSourceLabel.startsWith('GPU') ? 'Nguồn' : 'API/Profile'}: <strong>{lastApiSourceLabel}</strong>
                                 </div>
                               ) : null}
                             </td>
@@ -2211,7 +2508,8 @@ export default function App() {
                     )}
                   </div>
                   <p className="hint path-input-hint">
-                    Nút thư mục: mở hộp thoại chọn thư mục của trình duyệt (thường chỉ cập nhật tên thư mục trên ô). Bạn có thể gõ hoặc dán đường dẫn Windows đầy đủ vào ô khi cần
+                    Nút thư mục dùng File System Access API (Chrome/Edge trên HTTPS) — chỉ hiện tên thư mục đã chọn, không gắn ổ đĩa cố định.
+                    Cấu hình «Tự động lưu video sau khi tạo xong» nằm trong <strong>Cài đặt → Cài đặt chung</strong>
                     {section === 'image-video' || section === 'ingredients' ? ' (video và ảnh).' : ' (lưu video).'}
                   </p>
 
@@ -2250,6 +2548,54 @@ export default function App() {
                     </div>
                   )}
 
+                  {pendingManualAutosaves.length > 0 && (
+                    <div
+                      className="panel"
+                      style={{
+                        marginBottom: '0.85rem',
+                        padding: '0.75rem 0.9rem',
+                        border: '1px solid var(--warning, #d97706)',
+                        borderRadius: 10,
+                      }}
+                      role="status"
+                    >
+                      <strong>Tải video thủ công</strong>
+                      <p className="hint" style={{ margin: '0.35rem 0 0.55rem' }}>
+                        Autosave chưa ghi được file (thiếu quyền/thư mục hoặc trình duyệt chặn tải tự động). Bấm{' '}
+                        <strong>Download</strong> (cử chỉ người dùng) hoặc <strong>Retry</strong>.
+                      </p>
+                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '0.55rem' }}>
+                        {pendingManualAutosaves.map((item) => (
+                          <li
+                            key={item.id}
+                            style={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: '0.45rem',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                            }}
+                          >
+                            <span style={{ fontSize: 13 }}>
+                              {item.name} <span className="hint">({item.reason})</span>
+                            </span>
+                            <span style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <button type="button" className="btn btn-primary" onClick={() => handleManualAutosaveDownload(item)}>
+                                Download
+                              </button>
+                              <button type="button" className="btn btn-secondary" onClick={() => handleManualAutosaveRetry(item)}>
+                                Retry
+                              </button>
+                              <button type="button" className="btn btn-secondary" onClick={() => dismissManualAutosave(item.id)}>
+                                Đóng
+                              </button>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {section === 'text-video' && (
                     <TextVideoResultsPanel
                       run={textVideoResultRun}
@@ -2278,6 +2624,24 @@ export default function App() {
                       API/Profile lần submit gần nhất: <strong>{lastApiSourceLabel}</strong>
                     </div>
                   ) : null}
+                  {pendingManualAutosaves.length > 0 && (
+                    <div className="panel" style={{ marginBottom: '0.75rem', padding: '0.75rem 0.9rem' }} role="status">
+                      <strong>Tải video thủ công (autosave)</strong>
+                      <ul style={{ listStyle: 'none', margin: '0.5rem 0 0', padding: 0, display: 'grid', gap: '0.45rem' }}>
+                        {pendingManualAutosaves.map((item) => (
+                          <li key={item.id} style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <span style={{ flex: 1, fontSize: 13 }}>{item.name}</span>
+                            <button type="button" className="btn btn-primary" onClick={() => handleManualAutosaveDownload(item)}>
+                              Download
+                            </button>
+                            <button type="button" className="btn btn-secondary" onClick={() => handleManualAutosaveRetry(item)}>
+                              Retry
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <div className="log-box">{logs || 'Chưa có nhật ký.'}</div>
                   {savedVideos.length > 0 && (
                     <div className="status-video-gallery">
@@ -2314,7 +2678,24 @@ export default function App() {
 
           {section === 'account' && <AccountPanel user={sessionUser} onUserUpdated={refreshSession} />}
 
-          {section === 'service-plans' && <ServicePlansPanel />}
+          {section === 'service-plans' && (
+            <div>
+              <PricingPage
+                currentPlanId={accountPlanKey}
+                isAuthenticated
+                embedMode="app"
+                focusPlanId={pricingFocusPlan}
+                onPurchased={() => {
+                  /* credit wallet refreshes on next visit / remount */
+                }}
+              />
+              <div style={{ height: '1.25rem' }} />
+              <OrgSeatsPanel />
+              <CreditWalletPanel />
+              <div style={{ height: '1rem' }} />
+              <AdminCreditPanel />
+            </div>
+          )}
 
           {section === 'ecosystem' && (
             <div className="panel">
@@ -2339,7 +2720,7 @@ export default function App() {
                 </li>
                 <li>
                   Credit, dung lượng lớn (ví dụ 30TB), YouTube Premium… là <strong>đặc quyền theo gói trả phí của Google (Google AI / Workspace)</strong> — không do{' '}
-                  <strong>Veo3 Pro</strong> (app này) cấp; xem pricing chính thức của Google.
+                  <strong>AutoMedia</strong> (app này) cấp; xem pricing chính thức của Google.
                 </li>
               </ul>
             </div>
@@ -2423,6 +2804,112 @@ export default function App() {
                     </div>
                   </div>
 
+                  <div
+                    className="panel"
+                    style={{
+                      marginTop: '1.1rem',
+                      padding: '0.9rem 1rem',
+                      border: '1px solid var(--border, rgba(15,23,42,0.12))',
+                      borderRadius: 10,
+                    }}
+                  >
+                    <h4 style={{ margin: '0 0 0.35rem' }}>Tự động lưu video</h4>
+                    <p className="hint" style={{ marginTop: 0 }}>
+                      Khi video tạo xong, lưu MP4 vào thư mục bạn chọn (Chrome/Edge + HTTPS). Không ghi qua server.
+                      {!fsAccessSupported && (
+                        <>
+                          {' '}
+                          <strong>Trình duyệt hiện tại không hỗ trợ File System Access API</strong> — sẽ dùng nút tải xuống bình thường.
+                        </>
+                      )}
+                    </p>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        marginTop: '0.65rem',
+                        cursor: 'pointer',
+                        userSelect: 'none',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(autoSavePrefs.enabled)}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          if (enabled && !autosaveDirHandleRef.current && !autoSavePrefs.folderLabel) {
+                            window.alert('Hãy chọn thư mục lưu trước khi bật tự động lưu.');
+                            return;
+                          }
+                          const next = saveAutoSavePrefs({ ...autoSavePrefs, enabled });
+                          setAutoSavePrefs(next);
+                        }}
+                      />
+                      <span>Tự động lưu video sau khi tạo xong</span>
+                    </label>
+                    <div className="field" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
+                      <label htmlFor="autosave-folder-label">Thư mục lưu</label>
+                      <div className="path-input-wrap">
+                        <input
+                          id="autosave-folder-label"
+                          className="input path-input"
+                          value={autoSavePrefs.folderLabel || ''}
+                          readOnly
+                          placeholder={fsAccessSupported ? 'Chưa chọn thư mục' : 'Không hỗ trợ trên trình duyệt này'}
+                          autoComplete="off"
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary path-input-folder"
+                          title="Chọn thư mục lưu"
+                          aria-label="Chọn thư mục lưu video tự động"
+                          disabled={!fsAccessSupported}
+                          onClick={() => pickAutosaveFolder()}
+                        >
+                          <svg className="path-folder-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                            <path
+                              fill="currentColor"
+                              d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.89 2 1.99 2H20c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2zm0 2l1.83 2H20v11H4V6h6V4z"
+                            />
+                          </svg>
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', marginTop: '0.55rem' }}>
+                        <button type="button" className="btn btn-secondary" disabled={!fsAccessSupported} onClick={() => pickAutosaveFolder()}>
+                          Chọn thư mục lưu
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={!autoSavePrefs.folderLabel && !autosaveDirHandleRef.current}
+                          onClick={() => clearAutosaveFolder()}
+                        >
+                          Bỏ chọn
+                        </button>
+                        {typeof window !== 'undefined' && window.electronAPI?.openPath && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={!autosaveDirHandleRef.current?.path}
+                            onClick={async () => {
+                              const p = autosaveDirHandleRef.current?.path;
+                              if (!p) return;
+                              await window.electronAPI.openPath(p);
+                            }}
+                          >
+                            Mở thư mục
+                          </button>
+                        )}
+                      </div>
+                      {typeof window !== 'undefined' && window.electronAPI?.isDesktop && (
+                        <p className="hint" style={{ marginTop: '0.5rem' }}>
+                          Đang chạy <strong>AutoMedia Desktop</strong> — lưu file qua filesystem native (không dùng ổ C/D hardcode).
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
                   <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
                     <button
                       type="button"
@@ -2430,6 +2917,7 @@ export default function App() {
                       onClick={() => {
                         try {
                           localStorage.setItem('veo3pro_general_settings_v1', JSON.stringify(generalSettings));
+                          saveAutoSavePrefs(autoSavePrefs);
                         } catch {
                           /* ignore */
                         }
@@ -2614,7 +3102,7 @@ export default function App() {
                         placeholder="VD: gmail-phu-01"
                         autoComplete="off"
                       />
-                      <div className="hint">Dùng để tạo thư mục riêng: `Veo3Pro-ChromeProfiles\\&lt;tên&gt;` trong user Windows.</div>
+                      <div className="hint">Dùng để tạo thư mục riêng: `AutoMedia-ChromeProfiles\\&lt;tên&gt;` trong user Windows.</div>
                     </div>
                   </div>
 
@@ -3362,7 +3850,7 @@ export default function App() {
           </div>
         )}
 
-        <footer className="footer">© {new Date().getFullYear()} VEO3 PRO — Gemini API / Veo · Không liên kết chính thức với Google.</footer>
+        <footer className="footer">© {new Date().getFullYear()} AutoMedia — Gemini API / Veo · Không liên kết chính thức với Google.</footer>
       </div>
     </div>
   );

@@ -80,6 +80,27 @@ export async function releaseQuotaIfNeeded(job) {
   await patchFlowJob(job.id, { quotaSlotsHeld: false });
 }
 
+export async function settleFlowCredit(job, outcome, reason) {
+  // Per-step metering: each stage already finalize/release. Legacy single reservation still supported.
+  if (job?.options?.perStepMetering && !job?.options?.creditReservationId) {
+    await patchFlowJob(job.id, { creditSettled: true });
+    return;
+  }
+  const reservationId = job?.options?.creditReservationId;
+  if (!reservationId || job?.creditSettled) return;
+  try {
+    const { finalizeReservation, releaseReservation } = await import('../services/credit/creditLedger.js');
+    if (outcome === 'success') {
+      finalizeReservation(reservationId, { requestId: job.id });
+    } else {
+      releaseReservation(reservationId, { reason: reason || 'flow_failed' });
+    }
+    await patchFlowJob(job.id, { creditSettled: true });
+  } catch (e) {
+    console.warn('[flow] credit settle failed', e?.message || e);
+  }
+}
+
 export async function failFlowJob(jobId, err) {
   const job = await getFlowJob(jobId);
   const msg = err?.message || String(err);
@@ -93,4 +114,5 @@ export async function failFlowJob(jobId, err) {
     metrics.recordJobTerminal(jobId, 'failed', Date.now() - job.startedAt);
   }
   await releaseQuotaIfNeeded(job);
+  await settleFlowCredit(job, 'fail', msg);
 }

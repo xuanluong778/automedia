@@ -4,6 +4,7 @@ import { normalizeCheckpoint, patchCheckpoint } from '../../services/checkpoint.
 import { ensureGenerationQuotaForJob } from '../../services/quotaService.js';
 import * as metrics from '../../services/metrics.js';
 import { appendLog, touch } from '../flowShared.js';
+import { meterFlowStep, finalizeFlowStep, releaseFlowStep } from '../../services/credit/flowCredit.js';
 
 export async function runPromptStage(jobId, getApiKey) {
   const apiKey = getApiKey();
@@ -22,26 +23,40 @@ export async function runPromptStage(jobId, getApiKey) {
   await touch(jobId, { subStep: 'prompt_enhance', progressPercent: 2, status: 'generating' });
   await appendLog(jobId, { level: 'info', message: 'prompt_enhance:start' });
 
-  const enhanced = await enhancePromptForCinema(apiKey, job.userPrompt);
-  const cinematicBrief = enhanced.cinematicPrompt || job.userPrompt;
-
-  await touch(jobId, {
-    enhancedPrompt: cinematicBrief,
-    promptEnhancementMeta: {
-      styleKeywords: enhanced.styleKeywords,
-      cameraMovement: enhanced.cameraMovement,
-      lightingApproach: enhanced.lightingApproach,
-      fallback: enhanced.fallback || false,
-    },
-    subStep: 'prompt_enhance',
-    progressPercent: 8,
+  const reservation = await meterFlowStep(job, {
+    stage: 'prompt',
+    key: 'enhance',
+    priceCode: 'text_generation',
+    provider: 'gemini',
+    model: 'prompt-enhance',
   });
 
-  await patchCheckpoint(jobId, (c) => ({ ...c, promptDone: true }));
+  try {
+    const enhanced = await enhancePromptForCinema(apiKey, job.userPrompt);
+    const cinematicBrief = enhanced.cinematicPrompt || job.userPrompt;
 
-  await appendLog(jobId, {
-    level: 'info',
-    message: 'prompt_enhance:done',
-    meta: { length: cinematicBrief.length },
-  });
+    await touch(jobId, {
+      enhancedPrompt: cinematicBrief,
+      promptEnhancementMeta: {
+        styleKeywords: enhanced.styleKeywords,
+        cameraMovement: enhanced.cameraMovement,
+        lightingApproach: enhanced.lightingApproach,
+        fallback: enhanced.fallback || false,
+      },
+      subStep: 'prompt_enhance',
+      progressPercent: 8,
+    });
+
+    await patchCheckpoint(jobId, (c) => ({ ...c, promptDone: true }));
+    finalizeFlowStep(reservation, jobId);
+
+    await appendLog(jobId, {
+      level: 'info',
+      message: 'prompt_enhance:done',
+      meta: { length: cinematicBrief.length },
+    });
+  } catch (e) {
+    releaseFlowStep(reservation, e.message || 'prompt_failed');
+    throw e;
+  }
 }

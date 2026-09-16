@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   generatePromptStudio,
   generatePromptPillars,
@@ -402,6 +402,11 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
   const [industryMenuOpen, setIndustryMenuOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState('');
   const industryRef = useRef(null);
+  const promptLeftRef = useRef(null);
+  const generateBtnRef = useRef(null);
+  const resultScrollRef = useRef(null);
+  const promptRightRef = useRef(null);
+  const loadingRef = useRef(null);
   // When false: draft not hydrated yet; avoid overwriting saved state with empty initial state.
   const [storageReady, setStorageReady] = useState(false);
   const serverHydratedRef = useRef(false);
@@ -752,6 +757,54 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
     return industry.trim();
   };
 
+  const scrollResultColumnToTop = () => {
+    const el = resultScrollRef.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    el.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  };
+
+  const revealResultLoading = () => {
+    scrollResultColumnToTop();
+    promptRightRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+    loadingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+  };
+
+  useLayoutEffect(() => {
+    if (!busy) return undefined;
+    revealResultLoading();
+    const raf = requestAnimationFrame(revealResultLoading);
+    return () => cancelAnimationFrame(raf);
+  }, [busy]);
+
+  const syncFixedGenerateBtnPosition = useCallback(() => {
+    const col = promptLeftRef.current;
+    const btn = generateBtnRef.current;
+    if (!col || !btn) return;
+    const rect = col.getBoundingClientRect();
+    const inset = 12;
+    btn.style.left = `${Math.max(rect.left + inset, inset)}px`;
+    btn.style.width = `${Math.max(rect.width - inset * 2, 180)}px`;
+  }, []);
+
+  useLayoutEffect(() => {
+    const col = promptLeftRef.current;
+    if (!col) return undefined;
+
+    syncFixedGenerateBtnPosition();
+    const ro = new ResizeObserver(syncFixedGenerateBtnPosition);
+    ro.observe(col);
+    window.addEventListener('resize', syncFixedGenerateBtnPosition);
+    const workspace = document.querySelector('.workspace');
+    workspace?.addEventListener('scroll', syncFixedGenerateBtnPosition, { passive: true });
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', syncFixedGenerateBtnPosition);
+      workspace?.removeEventListener('scroll', syncFixedGenerateBtnPosition);
+    };
+  }, [syncFixedGenerateBtnPosition]);
+
   const onGenerate = async () => {
     setError('');
     setEngineWarnings([]);
@@ -779,6 +832,7 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
       setLastDebug(out.debug && typeof out.debug === 'object' ? out.debug : null);
       const w = out.meta && Array.isArray(out.meta.warnings) ? out.meta.warnings.filter(Boolean) : [];
       setEngineWarnings(w);
+      scrollResultColumnToTop();
     } catch (e) {
       setError(e.message || 'Tạo prompt thất bại');
     } finally {
@@ -1051,7 +1105,7 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
   return (
     <div className="panel prompt-studio-wrap">
       <div className="prompt-studio-grid">
-        <div className="prompt-left">
+        <div className="prompt-left" ref={promptLeftRef}>
           <div className="prompt-card planner-card">
             <div className="planner-head">
               <span className="planner-icon" aria-hidden="true">
@@ -1394,16 +1448,25 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
               />
               <span>Debug sinh prompt (raw LLM, partial đã parse, prompt cuối)</span>
             </label>
-            <button type="button" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={!canGenerate} onClick={onGenerate}>
+            <button
+              ref={generateBtnRef}
+              type="button"
+              className="btn btn-primary prompt-generate-fixed-btn"
+              disabled={!canGenerate}
+              onClick={onGenerate}
+            >
               {busy ? 'Đang tạo prompt...' : 'Tạo Prompt Ngay'}
             </button>
-            {error && <p className="flow-error" style={{ marginTop: '0.75rem', marginBottom: 0 }}>{error}</p>}
+            <div className="prompt-generate-fixed-spacer" aria-hidden="true" />
           </div>
         </div>
 
-        <div className="prompt-right">
+        <div className="prompt-right" ref={promptRightRef}>
           <div className="prompt-result-head">
-            <h4>Kết quả tạo Prompt <span className="prompt-count">{generatedCount}</span></h4>
+            <h4>
+              Kết quả tạo Prompt
+              {!busy && generatedCount > 0 ? <span className="prompt-count">{generatedCount}</span> : null}
+            </h4>
             <div className="actions" style={{ marginTop: 0 }}>
               <button
                 type="button"
@@ -1424,7 +1487,7 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
               </button>
             </div>
           </div>
-          {copyFeedback ? (
+          {!busy && copyFeedback ? (
             <div className="prompt-copy-feedback" role="status" aria-live="polite">
               <span className="prompt-copy-feedback-icon" aria-hidden="true">
                 ✓
@@ -1432,7 +1495,7 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
               <span>{copyFeedback}</span>
             </div>
           ) : null}
-          {engineWarnings.length > 0 ? (
+          {!busy && engineWarnings.length > 0 ? (
             <div
               className="prompt-engine-warnings"
               role="alert"
@@ -1460,7 +1523,7 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
               ) : null}
             </div>
           ) : null}
-          {lastDebug && (
+          {!busy && lastDebug && (
             <details className="prompt-debug-panel" style={{ marginBottom: '1rem' }}>
               <summary className="hint" style={{ cursor: 'pointer', fontWeight: 600 }}>
                 Chi tiết debug (lần chạy gần nhất)
@@ -1482,33 +1545,59 @@ export default function PromptStudioPanel({ hasApiKey, hasOpenAiKey, onConvertTo
               </pre>
             </details>
           )}
-          <div className="prompt-scenes-list">
-            {scenes.length === 0 && <p className="hint">Chưa có scene nào. Điền thông tin bên trái và bấm Tạo Prompt.</p>}
-            {scenes.map((scene, idx) => (
-              <article key={`${scene.title}-${idx}`} className="prompt-scene-card">
-                <div className="prompt-scene-head">
-                  <div className="prompt-scene-title">
-                    <span className="prompt-scene-index">{idx + 1}</span>
-                    <strong>{inferSceneName(scene, idx)}</strong>
-                  </div>
-                  <div className="prompt-scene-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary prompt-convert-btn"
-                      onClick={() => onConvertOneToTextVideo(scene)}
-                      disabled={typeof onConvertToTextVideo !== 'function'}
-                    >
-                      {'Convert -> Text -> Video'}
+          <div className="prompt-scenes-list" ref={resultScrollRef}>
+            {busy ? (
+              <div
+                ref={loadingRef}
+                className="prompt-generate-loading"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <div className="prompt-generate-spinner" aria-hidden="true" />
+                <p className="prompt-generate-loading-title">Đang tạo prompt...</p>
+                <p className="prompt-generate-loading-sub">AI đang phân tích và tạo nội dung, vui lòng chờ.</p>
+              </div>
+            ) : (
+              <div className="prompt-scenes-results">
+                {error ? (
+                  <div className="prompt-generate-error" role="alert">
+                    <p className="prompt-generate-error-text">{error}</p>
+                    <button type="button" className="btn btn-secondary" onClick={onGenerate} disabled={!canGenerate}>
+                      Thử lại
                     </button>
-                    <button type="button" className="btn btn-secondary" onClick={() => onCopy(String(scene.prompt || ''))}>
-                      Copy
-                    </button>
                   </div>
-                </div>
-                <pre>{scene.prompt}</pre>
-                <VendorRenderExtract render={scene.render} onCopyText={(t) => copyPlainText(t, 'Đã copy prompt vendor')} />
-              </article>
-            ))}
+                ) : null}
+                {scenes.length === 0 && !error ? (
+                  <p className="hint">Chưa có scene nào. Điền thông tin bên trái và bấm Tạo Prompt.</p>
+                ) : null}
+                {scenes.map((scene, idx) => (
+                  <article key={`${scene.title}-${idx}`} className="prompt-scene-card">
+                    <div className="prompt-scene-head">
+                      <div className="prompt-scene-title">
+                        <span className="prompt-scene-index">{idx + 1}</span>
+                        <strong>{inferSceneName(scene, idx)}</strong>
+                      </div>
+                      <div className="prompt-scene-actions">
+                        <button
+                          type="button"
+                          className="btn btn-secondary prompt-convert-btn"
+                          onClick={() => onConvertOneToTextVideo(scene)}
+                          disabled={typeof onConvertToTextVideo !== 'function'}
+                        >
+                          {'Convert -> Text -> Video'}
+                        </button>
+                        <button type="button" className="btn btn-secondary" onClick={() => onCopy(String(scene.prompt || ''))}>
+                          Copy
+                        </button>
+                      </div>
+                    </div>
+                    <pre>{scene.prompt}</pre>
+                    <VendorRenderExtract render={scene.render} onCopyText={(t) => copyPlainText(t, 'Đã copy prompt vendor')} />
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

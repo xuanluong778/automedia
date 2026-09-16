@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeVideoByUrl, analyzeVideoUpload } from '../videoAnalysisClient.js';
 
 const DOWNLOADS = [
@@ -48,9 +48,31 @@ export default function VideoAnalysisModule({ hasGeminiKey, onGoTopic, embedded 
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [fileName, setFileName] = useState('');
+  const [copyFeedback, setCopyFeedback] = useState('');
   const fileRef = useRef(null);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const showVideoTools = mode === 'video';
+
+  const copyReusablePrompt = useCallback(async () => {
+    const t = String(result?.reusableAiPrompt || '').trim();
+    if (!t) return;
+    try {
+      await navigator.clipboard.writeText(t);
+      setCopyFeedback('Đã sao chép Prompt');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopyFeedback(''), 2200);
+    } catch {
+      setCopyFeedback('');
+      setError('Không sao chép được — trình duyệt chặn clipboard.');
+    }
+  }, [result]);
 
   const resetError = () => setError('');
 
@@ -228,12 +250,16 @@ export default function VideoAnalysisModule({ hasGeminiKey, onGoTopic, embedded 
             </div>
 
         <h3 className="tw-mb-2 tw-text-xs tw-font-bold tw-tracking-wider tw-text-sky-400">PHÂN TÍCH THEO URL</h3>
+        <p className="tw-mb-2 tw-text-xs tw-leading-relaxed tw-text-slate-500">
+          Hệ thống tải video thật (Facebook / TikTok / YouTube…) rồi mới phân tích — không đoán nội dung từ link.
+          Nếu URL bị chặn, hãy tải MP4 và upload bên dưới.
+        </p>
         <div className="tw-mb-6 tw-flex tw-flex-col tw-gap-3 sm:tw-flex-row">
               <input
                 type="url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://..."
+                placeholder="https://www.facebook.com/reel/… hoặc TikTok / YouTube"
                 className="tw-min-w-0 tw-flex-1 tw-rounded-xl tw-border tw-border-slate-600 tw-bg-slate-950/80 tw-px-4 tw-py-3 tw-text-sm tw-text-slate-100 tw-outline-none tw-ring-sky-500/0 tw-transition focus:tw-border-sky-500/60 focus:tw-ring-2"
               />
               <button
@@ -242,7 +268,7 @@ export default function VideoAnalysisModule({ hasGeminiKey, onGoTopic, embedded 
                 onClick={onAnalyzeUrl}
                 className="tw-shrink-0 tw-rounded-xl tw-bg-sky-600 tw-px-6 tw-py-3 tw-text-sm tw-font-semibold tw-text-white tw-shadow-lg tw-shadow-sky-900/30 tw-transition hover:tw-bg-sky-500 disabled:tw-cursor-not-allowed disabled:tw-opacity-40"
               >
-                {busy ? 'Đang phân tích…' : 'Phân tích'}
+                {busy ? 'Đang tải & phân tích…' : 'Phân tích'}
               </button>
             </div>
 
@@ -316,16 +342,21 @@ export default function VideoAnalysisModule({ hasGeminiKey, onGoTopic, embedded 
             )}
             {result.disclaimer ? <p className="tw-text-xs tw-text-slate-500">{result.disclaimer}</p> : null}
             <ResultBlock title="Prompt AI (copy)">{result.reusableAiPrompt || '—'}</ResultBlock>
-            <button
-              type="button"
-              onClick={() => {
-                const t = result.reusableAiPrompt || '';
-                if (t) void navigator.clipboard.writeText(t);
-              }}
-              className="tw-rounded-lg tw-bg-slate-700 tw-px-4 tw-py-2 tw-text-sm tw-font-medium tw-text-slate-100 hover:tw-bg-slate-600"
-            >
-              Sao chép prompt tái sử dụng
-            </button>
+            <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-3">
+              <button
+                type="button"
+                onClick={copyReusablePrompt}
+                className="tw-rounded-lg tw-bg-slate-700 tw-px-4 tw-py-2 tw-text-sm tw-font-medium tw-text-slate-100 hover:tw-bg-slate-600"
+              >
+                Sao chép prompt tái sử dụng
+              </button>
+              {copyFeedback ? (
+                <span className="tw-inline-flex tw-items-center tw-gap-1.5 tw-rounded-lg tw-border tw-border-emerald-400/40 tw-bg-emerald-500/15 tw-px-3 tw-py-1.5 tw-text-sm tw-font-semibold tw-text-emerald-200" role="status" aria-live="polite">
+                  <span aria-hidden>✓</span>
+                  {copyFeedback}
+                </span>
+              ) : null}
+            </div>
           </div>
         )}
           </>

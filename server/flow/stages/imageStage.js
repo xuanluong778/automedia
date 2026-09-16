@@ -13,6 +13,7 @@ import {
 import * as metrics from '../../services/metrics.js';
 import { appendLog, touch, lerpProgress, safeFileSegment } from '../flowShared.js';
 import { getFlowJob, patchFlowJob, getJobDir } from '../flowJobStore.js';
+import { meterFlowStep, finalizeFlowStep, releaseFlowStep } from '../../services/credit/flowCredit.js';
 
 function rebuildScenesFromCheckpoint(job, storyboard) {
   const ck = normalizeCheckpoint(job);
@@ -119,7 +120,17 @@ export async function runImageStage(jobId, getApiKey) {
       /* generate */
     }
 
+    let reservation = null;
     try {
+      const liveJob = await getFlowJob(jobId);
+      reservation = await meterFlowStep(liveJob, {
+        stage: 'image',
+        key: imageTaskKey(t.sceneId, t.imgIdx),
+        priceCode: 'image_generation',
+        provider: 'gemini',
+        model: 'flow-image',
+      });
+
       const sceneIntent = `${cinematicBrief}\nScene: ${t.sceneDescription}`;
       const result = await generateImageWithRetryAndFallback(apiKey, {
         prompt: t.prompt,
@@ -145,6 +156,7 @@ export async function runImageStage(jobId, getApiKey) {
         ...c,
         imageKeysDone: [...new Set([...(c.imageKeysDone || []), key])],
       }));
+      finalizeFlowStep(reservation, jobId);
 
       await patchFlowJob(jobId, (j) => {
         const c = (j._internalImgDone || 0) + 1;
@@ -156,6 +168,7 @@ export async function runImageStage(jobId, getApiKey) {
         };
       });
     } catch (e) {
+      releaseFlowStep(reservation, e.message || 'image_failed');
       imageErrors.push({
         sceneId: t.sceneId,
         prompt: t.prompt,

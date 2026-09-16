@@ -31,6 +31,7 @@ export async function startGeneration(body, options = {}) {
   if (!r.ok) throw new Error(data.error || 'Lỗi khởi tạo');
   return {
     operationName: data.operationName,
+    provider: data.provider || null,
     usedSource: data.usedSource || null,
     attemptTrace: Array.isArray(data.attemptTrace) ? data.attemptTrace : [],
     debug: data.debug || null,

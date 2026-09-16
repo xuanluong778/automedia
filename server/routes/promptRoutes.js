@@ -12,6 +12,7 @@ import { listRegistryPublicMeta, parseRequestedCharacterIds } from '../promptEng
 import { clampClipDurationSec } from '../promptEngine/constants.mjs';
 import { getProxyUrlFromReq } from '../services/proxyService.js';
 import { generateTextVideoPromptWithOpenAI } from '../services/textVideoPromptOpenAi.js';
+import { withAiCredit } from '../middleware/withAiCredit.js';
 
 const ALLOWED_STYLES = new Set(['châm biếm', 'giáo dục', 'triết lý', 'hài hước', 'cảm động', 'kinh dị', 'kịch tính', 'bí ẩn']);
 const DEFAULT_PROMPT_STUDIO_MODEL = 'gemini-2.5-flash';
@@ -31,8 +32,9 @@ function parsePromptGenerateDebug(req) {
 export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl } = {}) {
   const router = Router();
 
-  router.post('/pillars', async (req, res) => {
-    try {
+  router.post(
+    '/pillars',
+    withAiCredit('text_generation', async (req, res) => {
       const industry = String(req.body?.industry || '').trim();
       if (!industry) return res.status(400).json({ error: 'Thiếu lĩnh vực.' });
       const quantity = Math.min(20, Math.max(1, Number(req.body?.quantity) || 7));
@@ -40,13 +42,12 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
       const proxyUrl = getProxyUrlFromReq(req);
       const pillars = await generateContentPillars(apiKey, industry, quantity, { proxyUrl });
       res.json({ pillars });
-    } catch (e) {
-      res.status(500).json({ error: e.message || 'Pillars generation failed' });
-    }
-  });
+    }),
+  );
 
-  router.post('/topics', async (req, res) => {
-    try {
+  router.post(
+    '/topics',
+    withAiCredit('text_generation', async (req, res) => {
       const pillar = String(req.body?.pillar || '').trim();
       if (!pillar) return res.status(400).json({ error: 'Thiếu chủ đề lớn.' });
       const quantity = Math.min(50, Math.max(1, Number(req.body?.quantity) || 20));
@@ -54,13 +55,12 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
       const proxyUrl = getProxyUrlFromReq(req);
       const topics = await generateViralTopics(apiKey, pillar, quantity, { proxyUrl });
       res.json({ topics });
-    } catch (e) {
-      res.status(500).json({ error: e.message || 'Topics generation failed' });
-    }
-  });
+    }),
+  );
 
-  router.post('/suggest/character', async (req, res) => {
-    try {
+  router.post(
+    '/suggest/character',
+    withAiCredit('text_generation', async (req, res) => {
       const payload = {
         industry: String(req.body?.industry || '').trim(),
         pillar: String(req.body?.pillar || '').trim(),
@@ -71,10 +71,8 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
       const proxyUrl = getProxyUrlFromReq(req);
       const suggestions = await generateCharacterSuggestions(apiKey, payload, { proxyUrl });
       res.json({ suggestions });
-    } catch (e) {
-      res.status(500).json({ error: e.message || 'Character suggestions failed' });
-    }
-  });
+    }),
+  );
 
   router.get('/characters/registry', (_req, res) => {
     try {
@@ -84,8 +82,9 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
     }
   });
 
-  router.post('/suggest/context', async (req, res) => {
-    try {
+  router.post(
+    '/suggest/context',
+    withAiCredit('text_generation', async (req, res) => {
       const payload = {
         industry: String(req.body?.industry || '').trim(),
         pillar: String(req.body?.pillar || '').trim(),
@@ -96,13 +95,12 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
       const proxyUrl = getProxyUrlFromReq(req);
       const suggestions = await generateContextSuggestions(apiKey, payload, { proxyUrl });
       res.json({ suggestions });
-    } catch (e) {
-      res.status(500).json({ error: e.message || 'Context suggestions failed' });
-    }
-  });
+    }),
+  );
 
-  router.post('/text-video/cast', async (req, res) => {
-    try {
+  router.post(
+    '/text-video/cast',
+    withAiCredit('text_generation', async (req, res) => {
       const storyPrompt = String(req.body?.storyPrompt || req.body?.prompt || '').trim();
       if (!storyPrompt) return res.status(400).json({ error: 'Thiếu storyPrompt / prompt.' });
       const styleLabel = String(req.body?.styleLabel || '').trim();
@@ -111,13 +109,12 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
       const proxyUrl = getProxyUrlFromReq(req);
       const out = await generateTextVideoCast(apiKey, { storyPrompt, styleLabel, language }, { proxyUrl });
       res.json(out);
-    } catch (e) {
-      res.status(500).json({ error: e.message || 'Text-video cast failed' });
-    }
-  });
+    }),
+  );
 
-  router.post('/text-video/scenes', async (req, res) => {
-    try {
+  router.post(
+    '/text-video/scenes',
+    withAiCredit('text_generation', async (req, res) => {
       const storyPrompt = String(req.body?.storyPrompt || req.body?.prompt || '').trim();
       if (!storyPrompt) return res.status(400).json({ error: 'Thiếu storyPrompt / prompt.' });
       const styleLabel = String(req.body?.styleLabel || '').trim();
@@ -132,13 +129,12 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
         { proxyUrl },
       );
       res.json(out);
-    } catch (e) {
-      res.status(500).json({ error: e.message || 'Text-video scenes failed' });
-    }
-  });
+    }),
+  );
 
-  router.post('/generate', async (req, res) => {
-    try {
+  router.post(
+    '/generate',
+    withAiCredit('text_generation', async (req, res) => {
       const body = req.body || {};
       const topic = String(body.topic || '').trim();
       if (!topic) return res.status(400).json({ error: 'Thiếu topic/chủ đề video.' });
@@ -258,10 +254,8 @@ export function createPromptRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }
         },
         ...(out.debug && typeof out.debug === 'object' ? { debug: out.debug } : {}),
       });
-    } catch (e) {
-      res.status(500).json({ error: e.message || 'Prompt generation failed' });
-    }
-  });
+    }),
+  );
 
   return router;
 }

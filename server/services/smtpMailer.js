@@ -136,9 +136,9 @@ export async function sendWelcomeEmail(email) {
   try {
     await sendMail({
       to: email,
-      subject: process.env.SMTP_WELCOME_SUBJECT || 'Chào mừng đến Veo3 Pro',
-      text: `Xin chào,\n\nTài khoản ${email} đã được tạo trên Veo3 Pro.\n\nĐăng nhập và bắt đầu tạo video với Google Veo / Gemini.\n`,
-      html: `<p>Xin chào,</p><p>Tài khoản <strong>${safe}</strong> đã được tạo trên <strong>Veo3 Pro</strong>.</p><p>Đăng nhập và bắt đầu tạo video với Google Veo / Gemini.</p>`,
+      subject: process.env.SMTP_WELCOME_SUBJECT || 'Chào mừng đến AutoMedia',
+      text: `Xin chào,\n\nTài khoản ${email} đã được tạo trên AutoMedia.\n\nĐăng nhập và bắt đầu tạo video với Google Veo / Gemini.\n`,
+      html: `<p>Xin chào,</p><p>Tài khoản <strong>${safe}</strong> đã được tạo trên <strong>AutoMedia</strong>.</p><p>Đăng nhập và bắt đầu tạo video với Google Veo / Gemini.</p>`,
     });
   } catch (e) {
     console.error('[smtp] welcome email failed:', e.message);

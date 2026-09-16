@@ -1,0 +1,82 @@
+{
+  "name": "automedia-desktop",
+  "version": "1.0.3",
+  "private": true,
+  "description": "AutoMedia Desktop (Electron) — thin client for https://automedia.vn (ZERO IMPACT on web backend)",
+  "main": "electron/main.js",
+  "author": "AutoMedia",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dev": "cross-env AUTOMEDIA_DESKTOP_DEV=1 electron .",
+    "pack": "electron-builder --dir",
+    "dist:win": "electron-builder --win portable nsis",
+    "dist:win:portable": "electron-builder --win portable",
+    "security:check": "node scripts/security-check.mjs",
+    "test:ipc": "node scripts/ipc-contract.test.cjs",
+    "test:fs-security": "node scripts/fs-security.test.cjs",
+    "test:updater": "node scripts/updater-flow.test.cjs",
+    "test:packaged": "node scripts/packaged-preload.test.cjs",
+    "prepare:update-feed": "node scripts/prepare-update-feed.cjs",
+    "publish:update-feed": "node scripts/publish-update-feed.cjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3",
+    "electron": "^36.4.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "vn.automedia.desktop",
+    "productName": "AutoMedia",
+    "copyright": "Copyright © AutoMedia",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [],
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://automedia.vn/desktop-updates/"
+      }
+    ],
+    "releaseInfo": {
+      "releaseNotesFile": "build/release-notes.md"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "AutoMedia-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "AutoMedia-Portable-${version}.exe"
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

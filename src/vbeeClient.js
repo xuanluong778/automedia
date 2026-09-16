@@ -79,6 +79,16 @@ export async function vbeePreviewCache(body) {
   return data;
 }
 
+/** Tra cứu cache nghe thử tức thì (không gọi TTS). */
+export async function vbeePreviewFast(voiceCode) {
+  const q = encodeURIComponent(String(voiceCode || '').trim());
+  const r = await fetch(`${API}/preview-fast?voiceCode=${q}`, { headers: { ...buildUserKeyHeaders() }, ...cred });
+  const data = await readJsonSafe(r);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(data.error || 'Không đọc được cache preview.');
+  return data;
+}
+
 /** GET trạng thái request sau khi đã có requestId */
 export async function vbeeGetRequest(requestId) {
   const r = await fetch(`${API}/request/${encodeURIComponent(requestId)}`, { headers: { ...buildUserKeyHeaders() }, ...cred });
