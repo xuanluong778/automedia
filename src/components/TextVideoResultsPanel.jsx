@@ -217,7 +217,21 @@ export default function TextVideoResultsPanel({
       className={`tv-results ${!hasRun ? 'tv-results--empty' : ''} tv-results--footer`}
     >
       <div className="tv-results-head">
-        <span className="tv-results-title">Kết quả:</span>
+        <div className="tv-results-title-wrap">
+          <span className="tv-results-title">Kết quả video</span>
+          {busy ? (
+            <span className="tv-badge tv-badge--pulse">Đang chạy</span>
+          ) : stats.done > 0 && stats.err === 0 ? (
+            <span className="tv-badge tv-badge--ok">Hoàn thành</span>
+          ) : stats.err > 0 ? (
+            <span className="tv-badge tv-badge--err">Có lỗi</span>
+          ) : null}
+          {lastApiSourceLabel ? (
+            <span className="tv-badge tv-badge--outline" title="Nguồn API">
+              {lastApiSourceLabel}
+            </span>
+          ) : null}
+        </div>
         <div className="tv-results-tabs" role="tablist">
           {TABS.map((t) => (
             <button

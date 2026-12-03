@@ -14,6 +14,7 @@ import { createPromptStudioDraftRouter } from './routes/promptStudioDraftRoutes.
 import { createVideoAnalysisRouter } from './routes/videoAnalysisRoutes.js';
 import { createYoutubeSeoRouter } from './routes/youtubeSeoRoutes.js';
 import { createVbeeRouter } from './routes/vbeeRoutes.js';
+import { createTextVideoFinalizeRouter } from './routes/textVideoFinalizeRoutes.js';
 import { createProductRouter } from './routes/productRoutes.js';
 import { createUserKeysRouter } from './routes/userKeysRoutes.js';
 import { createToolsRouter } from './routes/toolsRoutes.js';
@@ -245,6 +246,7 @@ export async function createApp() {
   app.use('/api/youtube-seo', requireAuth, createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }));
 
   app.use('/api/vbee', requireAuth, createVbeeRouter());
+  app.use('/api/text-video', requireAuth, createTextVideoFinalizeRouter());
 
   app.use('/api/product', requireAuth, createProductRouter());
 
@@ -514,7 +516,17 @@ export async function createApp() {
         try {
           const wan = getProvider('wan');
           const st = await wan.getStatus({ jobId: operationName, req });
-          return res.json(st.raw || st);
+          return res.json({
+            ...(st.raw && typeof st.raw === 'object' ? st.raw : {}),
+            done: st.done,
+            status: st.status,
+            stage: st.stage || st.status,
+            progress: st.progress,
+            videoUri: st.videoUri,
+            error: st.error,
+            metadata: st.metadata,
+            provider: 'wan',
+          });
         } catch (wanErr) {
           console.error('[videoProviders/wan] status isolated error', wanErr?.message || wanErr);
           return res.status(wanErr?.status || 500).json({

@@ -25,6 +25,8 @@ import { CharactersMapPanel, TextToAudioPanel, VideoSplitMergePanel } from './co
 import { VoiceLibraryPanel } from './components/VoiceLibraryPanel.jsx';
 import VideoMarketingPanel from './components/VideoMarketingPanel.jsx';
 import TextVideoResultsPanel from './components/TextVideoResultsPanel.jsx';
+import TextVideoStudio from './components/TextVideoStudio.jsx';
+import { finalizeTextVideo } from './textVideoClient.js';
 import { fetchSession, logoutRequest } from './authClient.js';
 import { fetchUserKeyStatus } from './userKeysApi.js';
 import {
@@ -85,6 +87,13 @@ const QUALITY_PRESETS = [
   { id: 'standard', label: 'Tiêu chuẩn (720p)', resolution: '720p' },
   { id: 'high', label: 'Cao (1080p)', resolution: '1080p' },
   { id: 'ultra', label: 'Ultra (4K)', resolution: '4k' },
+];
+
+/** WAN GPU quality presets (steps/CFG) — not Veo resolution. Default BALANCED. */
+const WAN_QUALITY_PRESETS = [
+  { id: 'fast', label: 'FAST (nhanh · 20 steps)' },
+  { id: 'balanced', label: 'BALANCED (khuyến nghị · 40 steps)' },
+  { id: 'quality', label: 'QUALITY (tốt nhất · 50 steps)' },
 ];
 
 /** Phong cách hình ảnh / thể loại video (Text → Video). */
@@ -469,6 +478,7 @@ export default function App() {
   const [model, setModel] = useState(MODELS[0].id);
   const [resolution, setResolution] = useState('1080p');
   const [qualityPreset, setQualityPreset] = useState('high');
+  const [wanQualityPreset, setWanQualityPreset] = useState('balanced');
   const [language, setLanguage] = useState('vi');
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [prompt, setPrompt] = useState('');
@@ -481,6 +491,9 @@ export default function App() {
   const [cancelRequested, setCancelRequested] = useState(false);
   const [runError, setRunError] = useState('');
   const [progressPct, setProgressPct] = useState(0);
+  const [progressStage, setProgressStage] = useState('');
+  const [durationSec, setDurationSec] = useState(5);
+  const [textVideoAdvancedOpen, setTextVideoAdvancedOpen] = useState(false);
   const [logs, setLogs] = useState('');
   const [videoUrl, setVideoUrl] = useState(null);
   const [lastOperation, setLastOperation] = useState('');
@@ -1081,12 +1094,22 @@ export default function App() {
       }
       const body = {
         model,
-        prompt: promptForApi,
+        prompt: useGpu ? promptTrim : promptForApi,
         aspectRatio,
         resolution,
         language,
         mode,
-        ...(useGpu ? { provider: 'wan' } : {}),
+        durationSeconds: Number(durationSec) || 5,
+        ...(useGpu
+          ? {
+              provider: 'wan',
+              wanPreset: ['fast', 'balanced', 'quality'].includes(wanQualityPreset)
+                ? wanQualityPreset
+                : 'balanced',
+              styleId: vStyle.id,
+              styleLabel: vStyle.id === 'tu-dong-nhan-dien' ? null : vStyle.label,
+            }
+          : {}),
       };
 
       if (mode === 'image') {
@@ -1123,8 +1146,9 @@ export default function App() {
               Math.max(1, Math.floor(Number.parseInt(String(textVideoSceneInput).trim(), 10)) || 1),
             )
           : 1;
-      const countsAsMultiScene = section === 'text-video' && mode === 'text' && textSceneCount > 1 && !useGpu;
-      const clipCount = useGpu ? 1 : textSceneCount;
+      const countsAsMultiScene = section === 'text-video' && mode === 'text' && textSceneCount > 1;
+      const clipCount = textSceneCount;
+      // GPU skips Gemini cast/scene planning but still generates N clips then finalize-concats.
 
       if (canUseUltra && !useGpu) {
         appendLog('Ưu tiên Gmail Ultra (profile) — đang tạo video nền (không mở tab Gemini)...');
@@ -1389,45 +1413,64 @@ export default function App() {
           if (cancelRef.current) {
             appendLog('Đã hủy tiến trình tạo video.');
             setProgressPct(0);
+            setProgressStage('');
             return null;
           }
-          await new Promise((r) => setTimeout(r, 10000));
+          await new Promise((r) => setTimeout(r, useGpu ? 8000 : 10000));
           if (cancelRef.current) {
             appendLog('Đã hủy tiến trình tạo video.');
             setProgressPct(0);
+            setProgressStage('');
             return null;
           }
-          const elapsed = Date.now() - startedPoll;
-          const estimated = Math.min(95, Math.max(3, Math.round((elapsed / maxWait) * 100)));
-          setProgressPct(estimated);
-          appendLog('Đang chờ model xử lý...');
           const status = await pollOperation(op, { signal: requestAbortRef.current.signal });
           if (cancelRef.current) {
             appendLog('Đã hủy tiến trình tạo video.');
             setProgressPct(0);
+            setProgressStage('');
             return null;
           }
-          if (status.error && status.code) {
+          if (status.error && status.code && !status.done) {
             appendLog(`Lỗi API: ${JSON.stringify(status)}`);
             return null;
           }
+          const realProgress = Number(status.progress);
+          if (Number.isFinite(realProgress) && realProgress > 0) {
+            setProgressPct(Math.min(95, Math.max(3, realProgress)));
+          } else if (useGpu) {
+            // Keep last real GPU %, never invent a time-based fake bar.
+            setProgressPct((prev) => Math.max(3, Number(prev) || 5));
+          } else if (status.done) {
+            setProgressPct(90);
+          }
+          // Veo: only advance on real provider signals (done / explicit progress).
+          if (status.stage) setProgressStage(String(status.stage));
+          else if (status.status) setProgressStage(String(status.status));
+          appendLog(
+            useGpu
+              ? `GPU: ${status.stage || status.status || '…'} (${Math.round(Number(status.progress) || 0)}%)`
+              : status.done
+                ? 'Veo đã xong clip — đang tải…'
+                : `Veo: ${status.stage || status.status || 'đang xử lý'}…`,
+          );
           if (status.done) {
             const err = status.error || status.response?.error;
             if (err) {
               appendLog(`Thất bại: ${JSON.stringify(err)}`);
               return null;
             }
-            const uri = extractVideoUri(status);
+            const uri = extractVideoUri(status) || status.videoUri;
             if (!uri) {
-              appendLog(`Không tìm thấy URI video trong phản hồi: ${JSON.stringify(status.response || {}).slice(0, 800)}`);
+              appendLog(`Không tìm thấy URI video trong phản hồi: ${JSON.stringify(status.response || status).slice(0, 800)}`);
               return null;
             }
-            appendLog('Hoàn tất. Đang tải video...');
+            appendLog('Hoàn tất clip. Đang tải video...');
+            setProgressStage('validate');
             const blob = await downloadVideoBlob(uri, {
               signal: requestAbortRef.current.signal,
               operation: op,
             });
-            return blob;
+            return { blob, uri, metadata: status.metadata || null };
           }
         }
         setProgressPct(0);
@@ -1438,12 +1481,26 @@ export default function App() {
       let structuredByIndex = new Map();
 
       if (countsAsMultiScene) {
-        appendLog(`Phân cảnh: ${textSceneCount} (mỗi cảnh ~8 giây — gửi Veo lần lượt).`);
+        appendLog(
+          useGpu
+            ? `Phân cảnh GPU: ${textSceneCount} × ~${durationSec}s — sau đó ghép 1 MP4.`
+            : `Phân cảnh: ${textSceneCount} (mỗi cảnh ~8 giây — gửi Veo lần lượt).`,
+        );
       } else if (useGpu) {
-        appendLog('GPU self-host: một clip WAN, không gọi Gemini để tách phân cảnh.');
+        appendLog(`GPU self-host: 1 clip WAN ~${durationSec}s, không gọi Gemini để tách phân cảnh.`);
       }
 
       if (section === 'text-video' && mode === 'text' && useGpu) {
+        const scenes = [];
+        for (let i = 1; i <= clipCount; i++) {
+          const sceneNote = textVideoSceneNote(countsAsMultiScene, i, textSceneCount);
+          scenes.push({
+            index: i,
+            total: textSceneCount,
+            promptFull: promptForApi + sceneNote,
+            status: 'pending',
+          });
+        }
         setTextVideoResultRun({
           runId: crypto.randomUUID(),
           updatedAt: Date.now(),
@@ -1453,11 +1510,12 @@ export default function App() {
           resolution,
           aspectRatio,
           language,
-          durationSecDefault: null,
+          durationSecDefault: Number(durationSec) || 5,
           viaUltra: false,
           castLoading: false,
-          scenes: [{ index: 1, total: 1, promptFull: promptForApi, status: 'pending' }],
+          scenes,
         });
+        appendLog('GPU self-host: bỏ qua Gemini cast — gửi đúng prompt của bạn.');
       } else if (section === 'text-video' && mode === 'text') {
         const textVideoRunId = crypto.randomUUID();
         const scenes = [];
@@ -1546,35 +1604,56 @@ export default function App() {
         }
       }
 
+      const completedClipUris = [];
+      let lastSavedBlob = null;
+
       for (let sceneIdx = 1; sceneIdx <= clipCount; sceneIdx++) {
         if (cancelRef.current) {
           appendLog('Đã hủy yêu cầu tạo video.');
           setProgressPct(0);
+          setProgressStage('');
           return;
         }
 
         const sceneNote = textVideoSceneNote(countsAsMultiScene, sceneIdx, textSceneCount);
         const structuredRaw =
           section === 'text-video' && mode === 'text' ? String(structuredByIndex.get(String(sceneIdx)) || '').trim() : '';
+        const continuity =
+          section === 'text-video' && mode === 'text' && clipCount > 1
+            ? `\n\n[Consistency] Same character identity, wardrobe, and location continuity across all scenes.`
+            : '';
         const clipPrompt = structuredRaw
-          ? wrapPromptWithVideoStyle(structuredRaw, vStyle) + sceneNote
-          : promptForApi + sceneNote;
+          ? wrapPromptWithVideoStyle(structuredRaw, vStyle) + sceneNote + continuity
+          : promptForApi + sceneNote + continuity;
         const clipBody = {
           ...body,
-          prompt: clipPrompt,
-          ...(countsAsMultiScene ? { durationSeconds: 8 } : {}),
+          prompt: useGpu ? promptTrim : clipPrompt,
+          durationSeconds: useGpu ? Number(durationSec) || 5 : countsAsMultiScene ? 8 : Number(durationSec) || 5,
+          seed: 42 + (sceneIdx - 1),
+          idempotencyKey: `tv-${Date.now()}-s${sceneIdx}-${Math.random().toString(36).slice(2, 8)}`,
+          ...(useGpu
+            ? {
+                sceneIndex: sceneIdx,
+                sceneCount: clipCount,
+                wanPreset: ['fast', 'balanced', 'quality'].includes(wanQualityPreset)
+                  ? wanQualityPreset
+                  : 'balanced',
+                styleId: vStyle.id,
+                styleLabel: vStyle.id === 'tu-dong-nhan-dien' ? null : vStyle.label,
+              }
+            : {}),
         };
 
         appendLog(
           useGpu
-            ? 'Gửi GPU self-host (WAN) — không dùng Gemini API key...'
+            ? `Gửi GPU WAN — cảnh ${sceneIdx}/${clipCount} (~${durationSec}s)...`
             : countsAsMultiScene
               ? `Gửi Veo — phân cảnh ${sceneIdx}/${textSceneCount} (~8s)...`
               : 'Gửi yêu cầu tới Gemini API (Veo)...',
         );
 
-        if (countsAsMultiScene) {
-          setProgressPct(Math.min(90, Math.round(((sceneIdx - 1) / textSceneCount) * 85) + 5));
+        if (countsAsMultiScene || clipCount > 1) {
+          setProgressPct(Math.min(90, Math.round(((sceneIdx - 1) / clipCount) * 85) + 5));
         }
 
         if (section === 'text-video' && mode === 'text') {
@@ -1604,12 +1683,12 @@ export default function App() {
                 ...prev,
                 updatedAt: Date.now(),
                 scenes: prev.scenes.map((s) =>
-                  s.index === sceneIdx ? { ...s, status: 'error', error: 'Không nhận được operation từ Veo.' } : s,
+                  s.index === sceneIdx ? { ...s, status: 'error', error: 'Không nhận được operation.' } : s,
                 ),
               };
             });
           }
-          throw new Error('Không nhận được operation từ Veo.');
+          throw new Error('Không nhận được operation từ provider.');
         }
         if (cancelRef.current) {
           appendLog('Đã hủy yêu cầu tạo video.');
@@ -1619,7 +1698,9 @@ export default function App() {
         setLastOperation(op);
         appendLog(`Operation: ${op}`);
 
-        const blob = await pollOneVeoOperation(op);
+        const polled = await pollOneVeoOperation(op);
+        const blob = polled?.blob || null;
+        const clipUri = polled?.uri || null;
         if (!blob) {
           if (section === 'text-video' && mode === 'text') {
             setTextVideoResultRun((prev) => {
@@ -1637,6 +1718,8 @@ export default function App() {
           }
           return;
         }
+        if (clipUri) completedClipUris.push(clipUri);
+        lastSavedBlob = blob;
 
         const url = URL.createObjectURL(blob);
         setVideoUrl(url);
@@ -1644,7 +1727,7 @@ export default function App() {
         const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(
           now.getHours(),
         ).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
-        const baseName = countsAsMultiScene ? `automedia-${stamp}-c${sceneIdx}` : `automedia-${stamp}`;
+        const baseName = clipCount > 1 ? `automedia-${stamp}-c${sceneIdx}` : `automedia-${stamp}`;
         const saved = {
           id: crypto.randomUUID(),
           name: `${baseName}.mp4`,
@@ -1664,22 +1747,92 @@ export default function App() {
               ...prev,
               updatedAt: Date.now(),
               scenes: prev.scenes.map((s) =>
-                s.index === sceneIdx ? { ...s, status: 'completed', videoId: saved.id } : s,
+                s.index === sceneIdx ? { ...s, status: 'completed', videoId: saved.id, videoUri: clipUri } : s,
               ),
             };
           });
         }
         appendLog(
-          countsAsMultiScene
-            ? `Đã tải xong cảnh ${sceneIdx}/${textSceneCount} (~8s). Đã lưu vào tab Kết quả → Videos.`
-            : 'Đã tải xong. Đã lưu vào tab Kết quả → Videos và khu vực xem trước.',
+          clipCount > 1
+            ? `Đã tải xong cảnh ${sceneIdx}/${clipCount}.`
+            : 'Đã tải xong clip.',
         );
 
-        if (countsAsMultiScene) {
-          setProgressPct(Math.round((sceneIdx / textSceneCount) * 100));
+        if (clipCount > 1) {
+          setProgressPct(Math.round((sceneIdx / clipCount) * 88));
         } else {
-          setProgressPct(100);
+          setProgressPct(90);
         }
+      }
+
+      // Finalize: concat multi-scene + mux voice (required when voice selected).
+      if (section === 'text-video' && mode === 'text' && completedClipUris.length) {
+        const voiceRequested = Boolean(voiceLibraryPick?.code);
+        const needFinalize = completedClipUris.length > 1 || voiceRequested;
+        if (needFinalize) {
+          try {
+            setProgressStage(completedClipUris.length > 1 ? 'concat' : 'voice');
+            setProgressPct(92);
+            appendLog(
+              completedClipUris.length > 1
+                ? voiceRequested
+                  ? 'Đang ghép phân cảnh + mux giọng đọc…'
+                  : 'Đang ghép phân cảnh…'
+                : 'Đang tạo giọng đọc và mux vào video…',
+            );
+            const final = await finalizeTextVideo(
+              {
+                clips: completedClipUris.map((uri) => ({ uri })),
+                voiceCode: voiceLibraryPick?.code || '',
+                narration: promptTrim,
+              },
+              { signal: requestAbortRef.current.signal },
+            );
+            if (voiceRequested && !final?.metadata?.audioMuxed) {
+              throw new Error('Giọng đọc đã chọn nhưng server không mux được audio vào video.');
+            }
+            if (final?.videoUri) {
+              setProgressStage('validate');
+              const finalBlob = await downloadVideoBlob(final.videoUri, {
+                signal: requestAbortRef.current.signal,
+                operation: final.operationName || final.jobId,
+              });
+              lastSavedBlob = finalBlob;
+              const url = URL.createObjectURL(finalBlob);
+              setVideoUrl(url);
+              const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+              const saved = {
+                id: crypto.randomUUID(),
+                name: `automedia-final-${stamp}.mp4`,
+                createdAt: Date.now(),
+                mimeType: finalBlob.type || 'video/mp4',
+                blob: finalBlob,
+              };
+              await idbPutVideo(saved);
+              const savedUrl = URL.createObjectURL(finalBlob);
+              savedUrlsRef.current.add(savedUrl);
+              setSavedVideos((prev) => [{ id: saved.id, name: saved.name, createdAt: saved.createdAt, src: savedUrl }, ...prev]);
+              await autoSaveAfterComplete(finalBlob, saved.name, saved.id);
+              setLastOperation(final.operationName || final.jobId || '');
+              appendLog(
+                `Video cuối: ${final.metadata?.durationSec ? `${Number(final.metadata.durationSec).toFixed(1)}s` : 'ok'}${
+                  final.metadata?.audioMuxed ? ' · có giọng đọc (AAC)' : ''
+                }.`,
+              );
+            }
+          } catch (e) {
+            if (voiceRequested) {
+              // Do not silently keep video-only when user explicitly chose a voice.
+              throw e;
+            }
+            appendLog(`Finalize cảnh báo: ${e.message || e} — vẫn giữ clip đã tạo.`);
+          }
+        }
+      }
+
+      if (lastSavedBlob) {
+        setProgressPct(100);
+        setProgressStage('completed');
       }
     } catch (e) {
       setProgressPct(0);
@@ -2153,6 +2306,73 @@ export default function App() {
                     <VideoSplitMergePanel />
                   ) : (
                     <>
+                  {section === 'text-video' ? (
+                    <TextVideoStudio
+                      prompt={prompt}
+                      setPrompt={setPrompt}
+                      onOpenPromptAi={() => setSection('prompt-studio')}
+                      durationSec={durationSec}
+                      setDurationSec={setDurationSec}
+                      aspectRatio={aspectRatio}
+                      setAspectRatio={setAspectRatio}
+                      qualityPreset={model === 'wan-gpu' ? wanQualityPreset : qualityPreset}
+                      setQualityPreset={(next) => {
+                        if (model === 'wan-gpu') {
+                          setWanQualityPreset(next);
+                          return;
+                        }
+                        setQualityPreset(next);
+                        const preset = QUALITY_PRESETS.find((q) => q.id === next);
+                        if (preset) setResolution(preset.resolution);
+                      }}
+                      qualityPresets={model === 'wan-gpu' ? WAN_QUALITY_PRESETS : QUALITY_PRESETS}
+                      model={model}
+                      setModel={setModel}
+                      models={MODELS}
+                      language={language}
+                      setLanguage={setLanguage}
+                      languages={LANGUAGES}
+                      videoStylePresetId={videoStylePresetId}
+                      setVideoStylePresetId={setVideoStylePresetId}
+                      videoStylePresets={VIDEO_STYLE_PRESETS}
+                      activeApiProfileSlug={activeApiProfileSlug}
+                      setActiveApiProfileSlug={setActiveApiProfileSlug}
+                      chromeProfiles={chromeProfiles}
+                      chromeProfilesBusy={chromeProfilesBusy}
+                      voiceLibraryPick={voiceLibraryPick}
+                      onOpenVoicePicker={() => {
+                        setVoicePickerTab(voiceLibraryPick.source === 'community' ? 'community' : 'vbee');
+                        setVoicePickerQ('');
+                        setVoicePickerOpen(true);
+                      }}
+                      textVideoSceneInput={textVideoSceneInput}
+                      setTextVideoSceneInput={setTextVideoSceneInput}
+                      textVideoSceneMax={TEXT_VIDEO_SCENE_COUNT_MAX}
+                      outputDir={outputDir}
+                      setOutputDir={(v) => {
+                        videoDirHandleRef.current = null;
+                        setOutputDir(v);
+                      }}
+                      onPickOutputDir={() => pickDirectoryPath(setOutputDir, videoDirHandleRef)}
+                      advancedOpen={textVideoAdvancedOpen}
+                      setAdvancedOpen={setTextVideoAdvancedOpen}
+                      busy={busy}
+                      cancelRequested={cancelRequested}
+                      onCancel={cancelGeneration}
+                      onCreate={() => runGeneration()}
+                      canCreate={
+                        model === 'wan-gpu' ||
+                        Boolean(effectiveHasGeminiKey) ||
+                        Boolean(videoPrefs?.preferUltraProfile && videoPrefs?.preferredProfileSlug)
+                      }
+                      progressPct={progressPct}
+                      progressStage={progressStage}
+                      lastApiSourceLabel={lastApiSourceLabel}
+                      runError={runError}
+                      aspects={ASPECTS}
+                    />
+                  ) : (
+                  <>
                   <div className="classic-compose-grid">
                     <div className="classic-left">
                       <div className="field classic-prompt-field">
@@ -2401,40 +2621,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {voicePickerOpen && (
-                    <div
-                      role="presentation"
-                      style={{
-                        position: 'fixed',
-                        inset: 0,
-                        background: 'rgba(0,0,0,0.55)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 50,
-                        padding: '1rem',
-                      }}
-                    >
-                      <div
-                        style={{
-                          maxHeight: '90vh',
-                          overflow: 'auto',
-                          borderRadius: 14,
-                          border: '1px solid var(--border)',
-                          background: 'var(--surface)',
-                          boxShadow: '0 18px 60px rgba(0,0,0,0.35)',
-                          padding: '1rem',
-                        }}
-                      >
-                        <VoiceLibraryPanel
-                          embedded
-                          initialTab={voicePickerTab === 'community' ? 'community' : 'vbee'}
-                          onClose={() => setVoicePickerOpen(false)}
-                        />
-                      </div>
-                    </div>
-                  )}
-
                   <div className="row">
                     <div className="field">
                       <label>Tỷ lệ khung hình</label>
@@ -2545,6 +2731,42 @@ export default function App() {
                         ))}
                       </div>
                       <div className="hint">Upload tối đa 3 ảnh tham chiếu để giữ nhất quán nhân vật/cảnh.</div>
+                    </div>
+                  )}
+                  </>
+                  )}
+
+                  {voicePickerOpen && (
+                    <div
+                      role="presentation"
+                      style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(0,0,0,0.55)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 50,
+                        padding: '1rem',
+                      }}
+                    >
+                      <div
+                        style={{
+                          maxHeight: '90vh',
+                          overflow: 'auto',
+                          borderRadius: 14,
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface)',
+                          boxShadow: '0 18px 60px rgba(0,0,0,0.35)',
+                          padding: '1rem',
+                        }}
+                      >
+                        <VoiceLibraryPanel
+                          embedded
+                          initialTab={voicePickerTab === 'community' ? 'community' : 'vbee'}
+                          onClose={() => setVoicePickerOpen(false)}
+                        />
+                      </div>
                     </div>
                   )}
 
