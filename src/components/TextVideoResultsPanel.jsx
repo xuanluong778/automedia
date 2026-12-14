@@ -61,6 +61,7 @@ export default function TextVideoResultsPanel({
   onDelete,
   onUpdateScenePrompt,
   onBulkReplacePrompts,
+  onRegenerateScene,
 }) {
   const rootRef = useRef(null);
   const [tab, setTab] = useState('videos');
@@ -174,19 +175,26 @@ export default function TextVideoResultsPanel({
 
   const closePromptModal = useCallback(() => setPromptModal(null), []);
 
-  const savePromptModal = useCallback(() => {
-    if (!promptModal || !onUpdateScenePrompt) return;
-    let text = String(promptModal.text ?? '');
-    if (promptModal.splitByLine) {
-      text = text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .join('\n');
-    }
-    onUpdateScenePrompt(promptModal.index, text);
-    closePromptModal();
-  }, [promptModal, onUpdateScenePrompt, closePromptModal]);
+  const savePromptModal = useCallback(
+    (andRegenerate = false) => {
+      if (!promptModal || !onUpdateScenePrompt) return;
+      let text = String(promptModal.text ?? '');
+      if (promptModal.splitByLine) {
+        text = text
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .join('\n');
+      }
+      onUpdateScenePrompt(promptModal.index, text);
+      const idx = promptModal.index;
+      closePromptModal();
+      if (andRegenerate && onRegenerateScene) {
+        onRegenerateScene(idx, text);
+      }
+    },
+    [promptModal, onUpdateScenePrompt, closePromptModal, onRegenerateScene],
+  );
 
   const openBulkEdit = useCallback(() => {
     if (!hasRun || !onBulkReplacePrompts) return;
@@ -312,34 +320,14 @@ export default function TextVideoResultsPanel({
             </div>
           )}
           {tab === 'prompts' && (
-            <>
-              <button type="button" className="btn btn-secondary tv-results-action-btn" disabled={!hasRun} onClick={openBulkEdit}>
-                Sửa toàn bộ prompt
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary tv-results-action-btn"
-                disabled
-                title="Tăng số «Phân cảnh» ở trên rồi bấm Tạo video lại để thêm clip."
-              >
-                + Thêm prompt
-              </button>
-            </>
+            <button type="button" className="btn btn-secondary tv-results-action-btn" disabled={!hasRun} onClick={openBulkEdit}>
+              Sửa toàn bộ prompt
+            </button>
           )}
           {tab === 'scenes' && (
-            <>
-              <button type="button" className="btn btn-secondary tv-results-action-btn" disabled={!hasRun} onClick={openBulkEdit}>
-                Sửa toàn bộ cảnh
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary tv-results-action-btn"
-                disabled
-                title="Tăng số «Phân cảnh» ở trên rồi bấm Tạo video lại."
-              >
-                + Thêm cảnh
-              </button>
-            </>
+            <button type="button" className="btn btn-secondary tv-results-action-btn" disabled={!hasRun} onClick={openBulkEdit}>
+              Sửa toàn bộ cảnh
+            </button>
           )}
         </div>
       </div>
@@ -417,9 +405,6 @@ export default function TextVideoResultsPanel({
             <table className="tv-table">
               <thead>
                 <tr>
-                  <th style={{ width: 40 }}>
-                    <span className="sr-only">Chọn</span>
-                  </th>
                   <th style={{ width: 44 }}>#</th>
                   <th>CẢNH</th>
                   <th style={{ width: 100 }}>Trạng thái</th>
@@ -430,9 +415,6 @@ export default function TextVideoResultsPanel({
                 {hasRun ? (
                   scenes.map((scene) => (
                     <tr key={scene.index}>
-                      <td>
-                        <input type="checkbox" disabled className="tv-checkbox" title="Chọn dòng" aria-label={`Chọn cảnh ${scene.index}`} />
-                      </td>
                       <td>{scene.index}</td>
                       <td>
                         <pre className="tv-pre tv-pre--sm">{sceneJsonSnippet(scene)}</pre>
@@ -467,6 +449,20 @@ export default function TextVideoResultsPanel({
                                   Xem / sửa prompt
                                 </button>
                               </li>
+                              {onRegenerateScene ? (
+                                <li>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      setMenuRow(null);
+                                      onRegenerateScene(scene.index, scene.promptFull);
+                                    }}
+                                  >
+                                    Tạo lại cảnh này
+                                  </button>
+                                </li>
+                              ) : null}
                               <li>
                                 <button
                                   type="button"
@@ -486,7 +482,7 @@ export default function TextVideoResultsPanel({
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} className="tv-table-empty">
+                    <td colSpan={4} className="tv-table-empty">
                       Chưa có bảng phân cảnh — bấm «Tạo video» để xem JSON từng cảnh (ưu tiên dạng scene_id + content với @CHAR và #BACKGROUND).
                     </td>
                   </tr>
@@ -512,9 +508,6 @@ export default function TextVideoResultsPanel({
             <table className="tv-table">
               <thead>
                 <tr>
-                  <th style={{ width: 40 }}>
-                    <span className="sr-only">Chọn</span>
-                  </th>
                   <th style={{ width: 44 }}>#</th>
                   <th>PROMPT</th>
                   <th style={{ width: 88 }}>THAO TÁC</th>
@@ -527,9 +520,6 @@ export default function TextVideoResultsPanel({
                       setPromptModal({ index: scene.index, text: scene.promptFull, splitByLine: false });
                     return (
                     <tr key={scene.index}>
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" disabled className="tv-checkbox" aria-label={`Chọn prompt ${scene.index}`} />
-                      </td>
                       <td className="tv-td--prompt-open" onClick={openPromptDetail} title="Xem chi tiết prompt">
                         {scene.index}
                       </td>
@@ -576,6 +566,20 @@ export default function TextVideoResultsPanel({
                                   Xem / sửa prompt
                                 </button>
                               </li>
+                              {onRegenerateScene ? (
+                                <li>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      setMenuRow(null);
+                                      onRegenerateScene(scene.index, scene.promptFull);
+                                    }}
+                                  >
+                                    Tạo lại cảnh này
+                                  </button>
+                                </li>
+                              ) : null}
                               <li>
                                 <button
                                   type="button"
@@ -596,7 +600,7 @@ export default function TextVideoResultsPanel({
                   })
                 ) : (
                   <tr>
-                    <td colSpan={4} className="tv-table-empty">
+                    <td colSpan={3} className="tv-table-empty">
                       Chưa có prompt theo từng cảnh — bấm «Tạo video» để xem đúng nội dung gửi Veo.
                     </td>
                   </tr>
@@ -635,7 +639,9 @@ export default function TextVideoResultsPanel({
                     </div>
                     <div className="tv-video-meta">
                       <span>{vid.name || `Video ${idx}`}</span>
-                      {scene ? (
+                      {vid.isFinal ? (
+                        <span className="tv-pill tv-pill--completed">Video cuối · Đã ghép</span>
+                      ) : scene ? (
                         <span className={`tv-pill tv-pill--${scene.status === 'error' ? 'error' : 'completed'}`}>{statusLabel(scene.status)}</span>
                       ) : (
                         <span className="tv-pill tv-pill--completed">Đã lưu</span>
@@ -754,9 +760,14 @@ export default function TextVideoResultsPanel({
               <button type="button" className="btn btn-secondary" onClick={closePromptModal}>
                 Hủy
               </button>
-              <button type="button" className="btn btn-primary" onClick={savePromptModal}>
+              <button type="button" className="btn btn-secondary" onClick={() => savePromptModal(false)}>
                 Lưu
               </button>
+              {onRegenerateScene ? (
+                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => savePromptModal(true)}>
+                  Lưu &amp; Tạo lại cảnh
+                </button>
+              ) : null}
             </div>
           </div>
         </div>

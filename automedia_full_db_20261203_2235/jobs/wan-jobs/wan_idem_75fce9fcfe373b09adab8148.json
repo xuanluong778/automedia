@@ -1,0 +1,50 @@
+{
+  "id": "wan:idem_75fce9fcfe373b09adab8148",
+  "provider": "wan",
+  "status": "completed",
+  "progress": 100,
+  "done": true,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic, gentle ripples",
+  "mode": "text",
+  "createdAt": "2026-09-17T01:45:18.457Z",
+  "updatedAt": "2026-09-17T02:12:28.331Z",
+  "videoUri": "wan-media://wan:idem_75fce9fcfe373b09adab8148",
+  "error": null,
+  "idempotencyKeyHash": "75fce9fcfe373b09",
+  "meta": {
+    "aspectRatio": "16:9",
+    "durationSeconds": 10,
+    "language": null,
+    "seed": 42,
+    "steps": 14,
+    "segmentPlan": {
+      "segmentCount": 2,
+      "segmentIndex": 1,
+      "framesPerSegment": 121,
+      "segmentPaths": [
+        "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_75fce9fcfe373b09adab8148_seg0.mp4",
+        "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_75fce9fcfe373b09adab8148_seg1.mp4"
+      ],
+      "targetDurationSec": 10
+    },
+    "frameNum": 242,
+    "size": "1280*704"
+  },
+  "stage": "completed",
+  "upstream": "runpod",
+  "upstreamJobId": "1679b25f-8e94-4bf9-9cf2-f9b5f8e18ee4-e1",
+  "runpodStatus": "COMPLETED",
+  "_progressStartedAt": 1789609540244,
+  "outputPath": "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_75fce9fcfe373b09adab8148.mp4",
+  "metadata": {
+    "model": "Wan2.2-TI2V-5B",
+    "engine": "wan",
+    "fileSize": 4667584,
+    "durationSec": 10.083333,
+    "segmentCount": 2,
+    "merged": true,
+    "frameNum": 242,
+    "steps": 14,
+    "size": "1280*704"
+  }
+}

@@ -341,12 +341,31 @@ export function VoiceLibraryPanel({ embedded = false, initialTab = 'vbee', onClo
     </div>
   );
 
+  const clearVoiceSelection = useCallback(() => {
+    try {
+      localStorage.removeItem(SELECTED_VOICE);
+      localStorage.removeItem(SELECTED_NAME);
+      localStorage.removeItem(AUTOMEDIA_VOICE_CODE);
+      localStorage.removeItem(AUTOMEDIA_VOICE_NAME);
+      localStorage.removeItem(COMMUNITY_VOICE_CODE);
+      localStorage.removeItem(COMMUNITY_VOICE_NAME);
+      localStorage.removeItem(ACTIVE_VOICE_SOURCE);
+      window.dispatchEvent(new Event('veo3pro-voice-pick'));
+    } catch {
+      /* ignore */
+    }
+    if (typeof onClose === 'function') onClose();
+  }, [onClose]);
+
   return (
     <div className={embedded ? 'voice-library-panel' : 'panel voice-library-panel'}>
       {tab !== 'clone' ? (
         <div className="voice-library-header">
           <h3 className="voice-library-title">Thư viện giọng</h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-secondary" onClick={clearVoiceSelection} title="Không lồng tiếng khi tạo video">
+              Bỏ chọn giọng
+            </button>
             {embedded ? (
               <button type="button" className="btn btn-secondary" onClick={() => (typeof onClose === 'function' ? onClose() : null)}>
                 Đóng

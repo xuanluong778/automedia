@@ -1,0 +1,177 @@
+{
+  "id": "wan:idem_5b7e560ac6084e93c2713315",
+  "provider": "wan",
+  "status": "completed",
+  "progress": 100,
+  "done": true,
+  "prompt": "Quảng cáo spa sang trọng: nữ chuyên viên massage nhẹ nhàng trên giường trị liệu, khách hàng thư giãn, ánh sáng vàng ấm, bảng hiệu \"SERENITY SPA\" rõ nét phía sau, camera đẩy chậm vào khuôn mặt khách rồi kéo rộng không gian phòng.",
+  "mode": "text",
+  "createdAt": "2026-09-17T13:52:54.047Z",
+  "updatedAt": "2026-09-17T14:07:23.541Z",
+  "videoUri": "wan-media://wan:idem_5b7e560ac6084e93c2713315",
+  "error": null,
+  "idempotencyKeyHash": "5b7e560ac6084e93",
+  "meta": {
+    "aspectRatio": "16:9",
+    "durationSeconds": 5,
+    "language": "vi",
+    "seed": 42,
+    "steps": 40,
+    "wanPreset": "balanced",
+    "styleId": "qc-studio",
+    "styleLabel": "Quảng cáo studio",
+    "sceneIndex": null,
+    "sceneCount": null,
+    "negativePrompt": "static camera, locked-off tripod, no camera movement, frozen subject, motionless, still frame, slideshow, photo collage, teleprompter, talking head only, blurry, low quality, jpeg artifacts, overexposed, underexposed, washed out colors, distorted face, deformed hands, extra limbs, melted text, unreadable signs, wrong lettering, watermark, subtitle, logo overlay, UI chrome, border frame, boring empty background, flat lighting, amateur phone shake",
+    "guideScale": 5,
+    "sampleShift": 5,
+    "skipDirector": false,
+    "rawPrompt": false,
+    "fast_infer": false,
+    "profile": false,
+    "frameNum": 121,
+    "size": "1280*704",
+    "finalWanPrompt": "SUBJECT: Quảng cáo spa sang trọng: nữ chuyên viên massage nhẹ nhàng trên giường trị liệu, khách hàng thư giãn, ánh sáng vàng ấm, bảng hiệu \"SERENITY SPA\" rõ nét phía sau, camera đẩy chậm vào khuôn mặt khách rồi kéo rộng không gia\nENVIRONMENT: grounded real space matching the story — readable, coherent set dressing (no random wrong signs)\nSTORY: Quảng cáo spa sang trọng: nữ chuyên viên massage nhẹ nhàng trên giường trị liệu, khách hàng thư giãn, ánh sáng vàng ấm, bảng hiệu \"SERENITY SPA\" rõ nét phía sau, camera đẩy chậm vào khuôn mặt khách rồi kéo rộng không gian phòng.\nACTION: natural continuous motion of people/objects; avoid frozen poses; micro-gestures and weight shifts\nCAMERA: intentional cinematic move (slow push-in / subtle orbit / gentle lateral track) — never locked static\nLIGHTING: motivated cinematic light, soft contrast, commercial grade\nSTYLE: premium studio commercial, product hero lighting\nCONSTRAINTS: One continuous shot; no hard cut; no scene reset. Keep Vietnamese brand/product names exact if present; describe motion and camera in clear English.\nTIMELINE (single 5s continuous shot, one visual sequence):\n0–1.5s setup: establish subject and environment; camera starts a deliberate move\n1.5–3s action: natural character/product motion or transformation; camera continues\n3–5s cinematic reveal: stronger framing, emotional payoff, hold hero composition",
+    "wanConfig": {
+      "model": "Wan2.2-TI2V-5B",
+      "preset": "balanced",
+      "steps": 40,
+      "guideScale": 5,
+      "sampleShift": 5,
+      "frameNum": 121,
+      "framesPerSegment": 121,
+      "fps": 24,
+      "size": "1280*704",
+      "precision": "bf16",
+      "sampler": "unipc",
+      "offload_model": true,
+      "t5_cpu": true,
+      "init_on_cpu": true,
+      "director": true
+    }
+  },
+  "_submitAt": 1789653174059,
+  "upstream": "runpod",
+  "upstreamJobId": "dcbc4ada-ac56-4178-ad04-f8ecf8b0cb60-e1",
+  "runpodStatus": "COMPLETED",
+  "stage": "completed",
+  "_progressStartedAt": 1789653182883,
+  "timing": {
+    "CPU_OFFLOAD_MS": 455664,
+    "DENOISE_MS": 0,
+    "DIT_FORWARD_CALLS": 0,
+    "ENCODE_MS": 8,
+    "GPU_UTIL_AVG": null,
+    "MODEL_LOAD_MS": 56091,
+    "SEGMENT_TOTAL_MS": 455664,
+    "TEXT_ENCODER_MS": 0,
+    "TOTAL_INFERENCE_MS": 455664,
+    "TOTAL_MS": 595050,
+    "VAE_DECODE_MS": 0,
+    "VRAM_PEAK": 22.727,
+    "WAN_INFERENCE_MS": 455664,
+    "attention": {
+      "backend": "sdpa",
+      "flash_attn2": false,
+      "flash_attn3": false,
+      "sdpa": true
+    },
+    "flags": {
+      "fast_infer": false,
+      "init_on_cpu": true,
+      "offload_model": true,
+      "t5_cpu": true
+    },
+    "precision": "torch.bfloat16",
+    "sdp": {
+      "flash": true,
+      "math": true,
+      "mem_efficient": true
+    },
+    "wallSec": 595.051
+  },
+  "outputPath": "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_5b7e560ac6084e93c2713315.mp4",
+  "metadata": {
+    "model": "Wan2.2-TI2V-5B",
+    "engine": "wan_runtime_warm",
+    "fileSize": 7662312,
+    "durationSec": 5.041667,
+    "MODEL_LOAD_MS": 56091,
+    "WAN_INFERENCE_MS": 455664,
+    "fast_infer": false,
+    "frame_num": 121,
+    "inferenceTimeSec": 455.664,
+    "ok": true,
+    "profile": {
+      "CPU_OFFLOAD_MS": 455664,
+      "DENOISE_MS": 0,
+      "DIT_FORWARD_CALLS": 0,
+      "GPU_UTIL_AVG": null,
+      "TEXT_ENCODER_MS": 0,
+      "TOTAL_INFERENCE_MS": 455664,
+      "VAE_DECODE_MS": 0,
+      "VRAM_PEAK": 22.727,
+      "attention": {
+        "backend": "sdpa",
+        "flash_attn2": false,
+        "flash_attn3": false,
+        "sdpa": true
+      },
+      "flags": {
+        "fast_infer": false,
+        "init_on_cpu": true,
+        "offload_model": true,
+        "t5_cpu": true
+      },
+      "precision": "torch.bfloat16",
+      "sdp": {
+        "flash": true,
+        "math": true,
+        "mem_efficient": true
+      }
+    },
+    "seed": 42,
+    "size": "1280*704",
+    "steps": 40,
+    "cuda": {
+      "cuda": true,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vramGb": 23.52
+    },
+    "wallSec": 595.051,
+    "frameNum": 121,
+    "timing": {
+      "CPU_OFFLOAD_MS": 455664,
+      "DENOISE_MS": 0,
+      "DIT_FORWARD_CALLS": 0,
+      "ENCODE_MS": 8,
+      "GPU_UTIL_AVG": null,
+      "MODEL_LOAD_MS": 56091,
+      "SEGMENT_TOTAL_MS": 455664,
+      "TEXT_ENCODER_MS": 0,
+      "TOTAL_INFERENCE_MS": 455664,
+      "TOTAL_MS": 595050,
+      "VAE_DECODE_MS": 0,
+      "VRAM_PEAK": 22.727,
+      "WAN_INFERENCE_MS": 455664,
+      "attention": {
+        "backend": "sdpa",
+        "flash_attn2": false,
+        "flash_attn3": false,
+        "sdpa": true
+      },
+      "flags": {
+        "fast_infer": false,
+        "init_on_cpu": true,
+        "offload_model": true,
+        "t5_cpu": true
+      },
+      "precision": "torch.bfloat16",
+      "sdp": {
+        "flash": true,
+        "math": true,
+        "mem_efficient": true
+      }
+    }
+  }
+}

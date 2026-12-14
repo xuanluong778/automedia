@@ -1,0 +1,37 @@
+{
+  "id": "wan:idem_ee7b8d375c772224efdd3b5b",
+  "provider": "wan",
+  "status": "completed",
+  "progress": 100,
+  "done": true,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic",
+  "mode": "text",
+  "createdAt": "2026-09-16T13:14:01.174Z",
+  "updatedAt": "2026-09-16T13:22:11.273Z",
+  "videoUri": "wan-media://wan:idem_ee7b8d375c772224efdd3b5b",
+  "error": null,
+  "idempotencyKeyHash": "ee7b8d375c772224",
+  "meta": {},
+  "upstream": "runpod",
+  "upstreamJobId": "8bae4528-1e5b-45c7-94fe-87f1165b0413-e1",
+  "runpodStatus": "COMPLETED",
+  "outputPath": "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_ee7b8d375c772224efdd3b5b.mp4",
+  "metadata": {
+    "model": "Wan2.2-TI2V-5B",
+    "engine": "wan",
+    "fileSize": 1645423,
+    "inferenceTimeSec": 349.305,
+    "mode": "t2v",
+    "ok": true,
+    "seed": 42,
+    "size": "1280*704",
+    "steps": 20,
+    "vramPeakGb": 0,
+    "cuda": {
+      "cuda": true,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vramGb": 23.52
+    },
+    "wallSec": 404.565
+  }
+}

@@ -20,6 +20,18 @@ function normalizeDurationSeconds(raw) {
   return Number.isFinite(n) ? n : undefined;
 }
 
+export function clampVeoDurationSeconds(raw, { resolution, hasImage, hasRefs } = {}) {
+  const res = String(resolution || '').trim().toLowerCase();
+  const n = normalizeDurationSeconds(raw);
+  if (hasRefs || hasImage || res === '1080p' || res === '4k') {
+    return 8;
+  }
+  if (n === undefined) return undefined;
+  if (n <= 4) return 4;
+  if (n <= 6) return 6;
+  return 8;
+}
+
 export function isEnabled() {
   return true;
 }
@@ -68,11 +80,14 @@ export async function generateVideo(ctx = {}) {
 
   const useRefs = Boolean(instance?.referenceImages?.length);
   const useStartImage = Boolean(instance?.image);
-  let durationSeconds = normalizeDurationSeconds(durationSecondsRaw);
-  if (durationSeconds === undefined && (useRefs || useStartImage || resolution === '1080p' || resolution === '4k')) {
-    durationSeconds = 8;
+  const clampedDuration = clampVeoDurationSeconds(durationSecondsRaw, {
+    resolution,
+    hasImage: useStartImage,
+    hasRefs: useRefs,
+  });
+  if (clampedDuration !== undefined) {
+    parameters.durationSeconds = clampedDuration;
   }
-  if (durationSeconds !== undefined) parameters.durationSeconds = durationSeconds;
 
   if (personGeneration) {
     parameters.personGeneration = personGeneration;

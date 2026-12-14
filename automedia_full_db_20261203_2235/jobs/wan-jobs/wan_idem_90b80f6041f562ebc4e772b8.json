@@ -1,0 +1,150 @@
+{
+  "id": "wan:idem_90b80f6041f562ebc4e772b8",
+  "provider": "wan",
+  "status": "completed",
+  "progress": 100,
+  "done": true,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic, gentle ripples, high detail",
+  "mode": "text",
+  "createdAt": "2026-09-17T12:34:58.595Z",
+  "updatedAt": "2026-09-17T12:46:37.261Z",
+  "videoUri": "wan-media://wan:idem_90b80f6041f562ebc4e772b8",
+  "error": null,
+  "idempotencyKeyHash": "90b80f6041f562eb",
+  "meta": {
+    "aspectRatio": "16:9",
+    "durationSeconds": 5,
+    "language": null,
+    "seed": 42,
+    "steps": 20,
+    "fast_infer": false,
+    "profile": true,
+    "frameNum": 121,
+    "size": "1280*704"
+  },
+  "_submitAt": 1789648499001,
+  "upstream": "runpod",
+  "upstreamJobId": "49227787-2ee9-42ea-a44d-b0a062c617fa-e2",
+  "runpodStatus": "COMPLETED",
+  "stage": "completed",
+  "timing": {
+    "QUEUE_MS": 0,
+    "CPU_OFFLOAD_MS": 268431,
+    "DENOISE_MS": 147674,
+    "DIT_FORWARD_CALLS": 40,
+    "ENCODE_MS": 16,
+    "GPU_UTIL_AVG": 52,
+    "MODEL_LOAD_MS": 67636,
+    "SEGMENT_TOTAL_MS": 497906,
+    "TEXT_ENCODER_MS": 0,
+    "TOTAL_INFERENCE_MS": 497906,
+    "TOTAL_MS": 626122,
+    "VAE_DECODE_MS": 81801,
+    "VRAM_PEAK": 22.725,
+    "WAN_INFERENCE_MS": 497906,
+    "attention": {
+      "backend": "sdpa",
+      "flash_attn2": false,
+      "flash_attn3": false,
+      "sdpa": true
+    },
+    "flags": {
+      "fast_infer": false,
+      "init_on_cpu": true,
+      "offload_model": true,
+      "t5_cpu": true
+    },
+    "precision": "torch.bfloat16",
+    "sdp": {
+      "flash": true,
+      "math": true,
+      "mem_efficient": true
+    },
+    "wallSec": 626.122
+  },
+  "_progressStartedAt": 1789648570805,
+  "outputPath": "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_90b80f6041f562ebc4e772b8.mp4",
+  "metadata": {
+    "model": "Wan2.2-TI2V-5B",
+    "engine": "wan_runtime_warm",
+    "fileSize": 8738478,
+    "durationSec": 5.041667,
+    "MODEL_LOAD_MS": 67636,
+    "WAN_INFERENCE_MS": 497906,
+    "fast_infer": false,
+    "frame_num": 121,
+    "inferenceTimeSec": 497.906,
+    "ok": true,
+    "profile": {
+      "CPU_OFFLOAD_MS": 268431,
+      "DENOISE_MS": 147674,
+      "DIT_FORWARD_CALLS": 40,
+      "GPU_UTIL_AVG": 52,
+      "TEXT_ENCODER_MS": 0,
+      "TOTAL_INFERENCE_MS": 497906,
+      "VAE_DECODE_MS": 81801,
+      "VRAM_PEAK": 22.725,
+      "attention": {
+        "backend": "sdpa",
+        "flash_attn2": false,
+        "flash_attn3": false,
+        "sdpa": true
+      },
+      "flags": {
+        "fast_infer": false,
+        "init_on_cpu": true,
+        "offload_model": true,
+        "t5_cpu": true
+      },
+      "precision": "torch.bfloat16",
+      "sdp": {
+        "flash": true,
+        "math": true,
+        "mem_efficient": true
+      }
+    },
+    "seed": 42,
+    "size": "1280*704",
+    "steps": 20,
+    "cuda": {
+      "cuda": true,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vramGb": 23.52
+    },
+    "wallSec": 626.122,
+    "frameNum": 121,
+    "timing": {
+      "CPU_OFFLOAD_MS": 268431,
+      "DENOISE_MS": 147674,
+      "DIT_FORWARD_CALLS": 40,
+      "ENCODE_MS": 16,
+      "GPU_UTIL_AVG": 52,
+      "MODEL_LOAD_MS": 67636,
+      "SEGMENT_TOTAL_MS": 497906,
+      "TEXT_ENCODER_MS": 0,
+      "TOTAL_INFERENCE_MS": 497906,
+      "TOTAL_MS": 626122,
+      "VAE_DECODE_MS": 81801,
+      "VRAM_PEAK": 22.725,
+      "WAN_INFERENCE_MS": 497906,
+      "attention": {
+        "backend": "sdpa",
+        "flash_attn2": false,
+        "flash_attn3": false,
+        "sdpa": true
+      },
+      "flags": {
+        "fast_infer": false,
+        "init_on_cpu": true,
+        "offload_model": true,
+        "t5_cpu": true
+      },
+      "precision": "torch.bfloat16",
+      "sdp": {
+        "flash": true,
+        "math": true,
+        "mem_efficient": true
+      }
+    }
+  }
+}

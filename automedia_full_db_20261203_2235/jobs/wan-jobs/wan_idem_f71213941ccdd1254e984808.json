@@ -1,0 +1,16 @@
+{
+  "id": "wan:idem_f71213941ccdd1254e984808",
+  "provider": "wan",
+  "status": "running",
+  "progress": 5,
+  "done": false,
+  "prompt": "idem a",
+  "mode": "text",
+  "createdAt": "2026-09-15T16:46:32.094Z",
+  "updatedAt": "2026-09-15T16:46:32.150Z",
+  "videoUri": null,
+  "error": null,
+  "idempotencyKeyHash": "f71213941ccdd125",
+  "meta": {},
+  "upstreamJobId": "wan:idem_f71213941ccdd1254e984808"
+}

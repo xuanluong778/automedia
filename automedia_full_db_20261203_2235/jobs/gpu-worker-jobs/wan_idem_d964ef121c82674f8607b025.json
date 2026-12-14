@@ -1,0 +1,15 @@
+{
+  "id": "wan:idem_d964ef121c82674f8607b025",
+  "prompt": "AutoMedia GPU mock e2e scene",
+  "mode": "text",
+  "status": "succeeded",
+  "progress": 100,
+  "done": true,
+  "videoUri": "http://127.0.0.1:37493/v1/videos/wan%3Aidem_d964ef121c82674f8607b025/content",
+  "outputPath": "/var/www/automedia_vn_usr/data/www/automedia.vn/data/gpu-worker-outputs/wan_idem_d964ef121c82674f8607b025.mp4",
+  "error": null,
+  "generationStarted": true,
+  "meta": {},
+  "createdAt": "2026-09-15T16:46:31.733Z",
+  "updatedAt": "2026-09-15T16:46:32.036Z"
+}

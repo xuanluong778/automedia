@@ -479,6 +479,9 @@ export default function App() {
   const [resolution, setResolution] = useState('1080p');
   const [qualityPreset, setQualityPreset] = useState('high');
   const [wanQualityPreset, setWanQualityPreset] = useState('balanced');
+  const [wanEnabled, setWanEnabled] = useState(false);
+  const [vbeeReady, setVbeeReady] = useState(false);
+  const [creditSummary, setCreditSummary] = useState(null);
   const [language, setLanguage] = useState('vi');
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [prompt, setPrompt] = useState('');
@@ -492,7 +495,7 @@ export default function App() {
   const [runError, setRunError] = useState('');
   const [progressPct, setProgressPct] = useState(0);
   const [progressStage, setProgressStage] = useState('');
-  const [durationSec, setDurationSec] = useState(5);
+  const [durationSec, setDurationSec] = useState(8);
   const [textVideoAdvancedOpen, setTextVideoAdvancedOpen] = useState(false);
   const [logs, setLogs] = useState('');
   const [videoUrl, setVideoUrl] = useState(null);
@@ -691,9 +694,42 @@ export default function App() {
     };
   }, [refreshSession]);
 
-  useEffect(() => {
-    checkHealth().then(setHealth).catch(() => setHealth({ ok: false, hasApiKey: false }));
+  const clearVoicePick = useCallback(() => {
+    try {
+      localStorage.removeItem('veo3pro_vbee_voice_code');
+      localStorage.removeItem('veo3pro_vbee_voice_name');
+      localStorage.removeItem(AUTOMEDIA_VOICE_CODE);
+      localStorage.removeItem(AUTOMEDIA_VOICE_NAME);
+      localStorage.removeItem(COMMUNITY_VOICE_CODE);
+      localStorage.removeItem(COMMUNITY_VOICE_NAME);
+      localStorage.removeItem(ACTIVE_VOICE_SOURCE);
+      window.dispatchEvent(new Event('veo3pro-voice-pick'));
+    } catch {
+      /* ignore */
+    }
   }, []);
+
+  const handleModelChange = useCallback(
+    (nextModel) => {
+      setModel(nextModel);
+      if (nextModel === 'wan-gpu') {
+        if (durationSec !== 5 && durationSec !== 10) setDurationSec(5);
+        return;
+      }
+      if (nextModel === 'veo-3.1-lite-generate-preview' && (qualityPreset === 'ultra' || resolution === '4k')) {
+        setQualityPreset('high');
+        setResolution('1080p');
+        setDurationSec(8);
+        return;
+      }
+      if (resolution === '1080p' || resolution === '4k') {
+        setDurationSec(8);
+      } else if (![4, 6, 8].includes(Number(durationSec))) {
+        setDurationSec(8);
+      }
+    },
+    [durationSec, qualityPreset, resolution],
+  );
 
   const voicePickerList = useMemo(
     () => collectVoiceOptions(voicePickerTab, voicePickerQ),
@@ -854,6 +890,7 @@ export default function App() {
   }, [settingsTab]);
 
   useEffect(() => {
+    if (!sessionUser?.id) return;
     if (settingsTab !== 'profile' && settingsTab !== 'api' && !CLASSIC_PANEL_SECTIONS.has(section)) return;
     let live = true;
     setChromeProfilesBusy(true);
@@ -877,7 +914,7 @@ export default function App() {
     return () => {
       live = false;
     };
-  }, [settingsTab, section, chromeProfilesRefreshKey]);
+  }, [sessionUser?.id, settingsTab, section, chromeProfilesRefreshKey]);
 
   const [revealKeysNonce, setRevealKeysNonce] = useState(0);
   const [revealedChromeKeys, setRevealedChromeKeys] = useState(null);
@@ -961,6 +998,34 @@ export default function App() {
       live = false;
     };
   }, [sessionUser?.id]);
+
+  const refreshProviderAndCreditStatus = useCallback(async () => {
+    checkHealth().then(setHealth).catch(() => setHealth({ ok: false, hasApiKey: false }));
+    if (!sessionUser?.id) return;
+    try {
+      const [vpRes, vbRes, crRes] = await Promise.all([
+        fetch('/api/video-providers', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/vbee/config-status', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/credit/summary', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      if (vpRes?.providers && Array.isArray(vpRes.providers)) {
+        const wan = vpRes.providers.find((p) => p.id === 'wan');
+        setWanEnabled(Boolean(wan?.enabled));
+      }
+      if (vbRes) {
+        setVbeeReady(Boolean(vbRes.ok && vbRes.hasCallbackUrl));
+      }
+      if (crRes?.ok) {
+        setCreditSummary(crRes);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [sessionUser?.id]);
+
+  useEffect(() => {
+    refreshProviderAndCreditStatus();
+  }, [refreshProviderAndCreditStatus, activeApiProfileSlug, keyStatus.hasGemini, videoPrefs.preferUltraProfile, videoPrefs.preferredProfileSlug]);
 
   useEffect(() => {
     const sync = () => setVoiceLibraryPick(readVoiceLibraryPick());
@@ -1084,22 +1149,41 @@ export default function App() {
         vStyle.id === 'tu-dong-nhan-dien'
           ? promptTrim
           : `[Phong cách video: ${vStyle.label}]\n${promptTrim}`;
-      const canUseUltra = Boolean(videoPrefs?.preferUltraProfile && String(videoPrefs?.preferredProfileSlug || '').trim());
+      const canUseUltra =
+        mode === 'text' && Boolean(videoPrefs?.preferUltraProfile && String(videoPrefs?.preferredProfileSlug || '').trim());
       const useGpu = model === 'wan-gpu';
+      if (useGpu && !wanEnabled) {
+        const msg = 'GPU self-host (WAN) chưa được bật trên server. Chọn lại model Google Veo hoặc cấu hình WAN_SELFHOST_ENABLED=1.';
+        appendLog(msg);
+        setRunError(msg);
+        setBusy(false);
+        return;
+      }
       if (useGpu && mode !== 'text') {
         appendLog('GPU self-host hiện chỉ hỗ trợ Text to Video. Chọn tab Text to Video hoặc đổi lại model Veo.');
         setRunError('GPU self-host hiện chỉ hỗ trợ Text to Video.');
         setBusy(false);
         return;
       }
+      const effectiveResolution =
+        !useGpu && model === 'veo-3.1-lite-generate-preview' && resolution === '4k' ? '1080p' : resolution;
+      const effectiveSingleDuration = useGpu
+        ? Number(durationSec) === 10
+          ? 10
+          : 5
+        : effectiveResolution === '1080p' || effectiveResolution === '4k'
+          ? 8
+          : [4, 6, 8].includes(Number(durationSec))
+            ? Number(durationSec)
+            : 8;
       const body = {
         model,
         prompt: useGpu ? promptTrim : promptForApi,
         aspectRatio,
-        resolution,
+        resolution: effectiveResolution,
         language,
         mode,
-        durationSeconds: Number(durationSec) || 5,
+        durationSeconds: effectiveSingleDuration,
         ...(useGpu
           ? {
               provider: 'wan',
@@ -1247,7 +1331,11 @@ export default function App() {
           }
         }
 
-        const res = await ultraCreateVideo(String(ultraPromptArg).trim());
+        const res = await ultraCreateVideo(String(ultraPromptArg).trim(), {
+          model,
+          resolution: effectiveResolution,
+          aspectRatio,
+        });
         if (res?.mode !== 'ultra_profile' || !res?.jobId) {
           if (section === 'text-video' && mode === 'text') {
             setTextVideoResultRun((prev) =>
@@ -1628,7 +1716,7 @@ export default function App() {
         const clipBody = {
           ...body,
           prompt: useGpu ? promptTrim : clipPrompt,
-          durationSeconds: useGpu ? Number(durationSec) || 5 : countsAsMultiScene ? 8 : Number(durationSec) || 5,
+          durationSeconds: useGpu ? effectiveSingleDuration : countsAsMultiScene ? 8 : effectiveSingleDuration,
           seed: 42 + (sceneIdx - 1),
           idempotencyKey: `tv-${Date.now()}-s${sceneIdx}-${Math.random().toString(36).slice(2, 8)}`,
           ...(useGpu
@@ -1718,7 +1806,7 @@ export default function App() {
           }
           return;
         }
-        if (clipUri) completedClipUris.push(clipUri);
+        if (clipUri) completedClipUris.push({ uri: clipUri, operation: op });
         lastSavedBlob = blob;
 
         const url = URL.createObjectURL(blob);
@@ -1782,7 +1870,7 @@ export default function App() {
             );
             const final = await finalizeTextVideo(
               {
-                clips: completedClipUris.map((uri) => ({ uri })),
+                clips: completedClipUris,
                 voiceCode: voiceLibraryPick?.code || '',
                 narration: promptTrim,
               },
@@ -1811,7 +1899,7 @@ export default function App() {
               await idbPutVideo(saved);
               const savedUrl = URL.createObjectURL(finalBlob);
               savedUrlsRef.current.add(savedUrl);
-              setSavedVideos((prev) => [{ id: saved.id, name: saved.name, createdAt: saved.createdAt, src: savedUrl }, ...prev]);
+              setSavedVideos((prev) => [{ id: saved.id, name: saved.name, createdAt: saved.createdAt, src: savedUrl, isFinal: true }, ...prev]);
               await autoSaveAfterComplete(finalBlob, saved.name, saved.id);
               setLastOperation(final.operationName || final.jobId || '');
               appendLog(
@@ -1860,6 +1948,7 @@ export default function App() {
       requestAbortRef.current = null;
       setCancelRequested(false);
       setBusy(false);
+      refreshProviderAndCreditStatus();
     }
   };
 
@@ -1893,6 +1982,174 @@ export default function App() {
       };
     });
   }, []);
+
+  const regenerateTextVideoScene = useCallback(
+    async (sceneIndex, overridePromptText) => {
+      if (busy) return;
+      const targetScene = textVideoResultRun?.scenes?.find((s) => s.index === sceneIndex);
+      const rawPrompt = String(overridePromptText ?? targetScene?.promptFull ?? '').trim();
+      if (!rawPrompt) {
+        setRunError('Prompt của cảnh trống — không thể tạo lại.');
+        return;
+      }
+
+      const useGpu = (textVideoResultRun?.model || model) === 'wan-gpu';
+      if (useGpu && !wanEnabled) {
+        setRunError('GPU self-host (WAN) chưa được bật trên server.');
+        return;
+      }
+
+      cancelRef.current = false;
+      setCancelRequested(false);
+      setRunError('');
+      requestAbortRef.current = new AbortController();
+      setBusy(true);
+      setProgressPct(5);
+      setProgressStage('generating');
+
+      try {
+        const useModel = textVideoResultRun?.model || model;
+        const rawRes = textVideoResultRun?.resolution || resolution;
+        const effectiveRes = !useGpu && useModel === 'veo-3.1-lite-generate-preview' && rawRes === '4k' ? '1080p' : rawRes;
+        const vStyle = VIDEO_STYLE_PRESETS.find((s) => s.id === videoStylePresetId) || VIDEO_STYLE_PRESETS[0];
+        const totalScenes = textVideoResultRun?.scenes?.length || 1;
+        const effectiveDur = useGpu
+          ? Number(durationSec) === 10
+            ? 10
+            : 5
+          : effectiveRes === '1080p' || effectiveRes === '4k' || totalScenes > 1
+            ? 8
+            : [4, 6, 8].includes(Number(durationSec))
+              ? Number(durationSec)
+              : 8;
+
+        setTextVideoResultRun((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            updatedAt: Date.now(),
+            scenes: prev.scenes.map((s) =>
+              s.index === sceneIndex ? { ...s, promptFull: rawPrompt, status: 'sent', error: undefined } : s,
+            ),
+          };
+        });
+
+        appendLog(`Tạo lại cảnh ${sceneIndex}/${totalScenes}…`);
+        const clipBody = {
+          model: useModel,
+          prompt: rawPrompt,
+          aspectRatio: textVideoResultRun?.aspectRatio || aspectRatio,
+          resolution: effectiveRes,
+          language: textVideoResultRun?.language || language,
+          mode: 'text',
+          durationSeconds: effectiveDur,
+          seed: 42 + (sceneIndex - 1),
+          idempotencyKey: `tv-regen-${Date.now()}-s${sceneIndex}-${Math.random().toString(36).slice(2, 8)}`,
+          ...(useGpu
+            ? {
+                provider: 'wan',
+                sceneIndex,
+                sceneCount: totalScenes,
+                wanPreset: ['fast', 'balanced', 'quality'].includes(wanQualityPreset) ? wanQualityPreset : 'balanced',
+                styleId: vStyle.id,
+                styleLabel: vStyle.id === 'tu-dong-nhan-dien' ? null : vStyle.label,
+              }
+            : {}),
+        };
+
+        const startedInfo = await startGeneration(clipBody, { signal: requestAbortRef.current.signal });
+        const op = startedInfo?.operationName;
+        if (!op) throw new Error('Không nhận được operation từ provider.');
+        setLastOperation(op);
+
+        const maxWait = useGpu ? 100 * 60 * 1000 : 45 * 60 * 1000;
+        const startedPoll = Date.now();
+        let finalBlob = null;
+        let finalUri = null;
+        while (Date.now() - startedPoll < maxWait) {
+          if (cancelRef.current) throw new Error('Đã hủy yêu cầu tạo lại cảnh.');
+          await new Promise((r) => setTimeout(r, useGpu ? 8000 : 10000));
+          if (cancelRef.current) throw new Error('Đã hủy yêu cầu tạo lại cảnh.');
+          const status = await pollOperation(op, { signal: requestAbortRef.current.signal });
+          const rp = Number(status.progress);
+          if (Number.isFinite(rp) && rp > 0) setProgressPct(Math.min(95, Math.max(8, rp)));
+          if (status.stage) setProgressStage(String(status.stage));
+          if (status.done) {
+            const err = status.error || status.response?.error;
+            if (err) throw new Error(typeof err === 'string' ? err : JSON.stringify(err));
+            const uri = extractVideoUri(status) || status.videoUri;
+            if (!uri) throw new Error('Không tìm thấy URI video trong phản hồi.');
+            setProgressStage('validate');
+            finalBlob = await downloadVideoBlob(uri, { signal: requestAbortRef.current.signal, operation: op });
+            finalUri = uri;
+            break;
+          }
+        }
+        if (!finalBlob) throw new Error('Hết thời gian chờ tạo lại cảnh.');
+
+        const url = URL.createObjectURL(finalBlob);
+        setVideoUrl(url);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const saved = {
+          id: crypto.randomUUID(),
+          name: `automedia-${stamp}-c${sceneIndex}-retry.mp4`,
+          createdAt: Date.now(),
+          mimeType: finalBlob.type || 'video/mp4',
+          blob: finalBlob,
+        };
+        await idbPutVideo(saved);
+        const savedUrl = URL.createObjectURL(finalBlob);
+        savedUrlsRef.current.add(savedUrl);
+        setSavedVideos((prev) => [{ id: saved.id, name: saved.name, createdAt: saved.createdAt, src: savedUrl }, ...prev]);
+        await autoSaveAfterComplete(finalBlob, saved.name, saved.id);
+        setTextVideoResultRun((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            updatedAt: Date.now(),
+            scenes: prev.scenes.map((s) =>
+              s.index === sceneIndex ? { ...s, status: 'completed', videoId: saved.id, videoUri: finalUri, error: undefined } : s,
+            ),
+          };
+        });
+        setProgressPct(100);
+        setProgressStage('completed');
+        appendLog(`Đã tạo lại xong cảnh ${sceneIndex}.`);
+      } catch (e) {
+        const msg = e?.message || 'Tạo lại cảnh thất bại.';
+        setRunError(msg);
+        appendLog(`Tạo lại cảnh ${sceneIndex} lỗi: ${msg}`);
+        setTextVideoResultRun((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            updatedAt: Date.now(),
+            scenes: prev.scenes.map((s) => (s.index === sceneIndex ? { ...s, status: 'error', error: msg } : s)),
+          };
+        });
+      } finally {
+        requestAbortRef.current = null;
+        setCancelRequested(false);
+        setBusy(false);
+        refreshProviderAndCreditStatus();
+      }
+    },
+    [
+      busy,
+      textVideoResultRun,
+      model,
+      wanEnabled,
+      resolution,
+      videoStylePresetId,
+      durationSec,
+      aspectRatio,
+      language,
+      wanQualityPreset,
+      appendLog,
+      autoSaveAfterComplete,
+      refreshProviderAndCreditStatus,
+    ],
+  );
 
   const downloadSavedVideo = useCallback(async (id) => {
     const rec = await idbGetVideo(id);
@@ -1962,7 +2219,7 @@ export default function App() {
     'prompt-studio':
       'Lên ý chủ đề, preset và prompt theo từng cảnh: nhân vật, thoại, bối cảnh và negative — sẵn sàng đưa vào tạo video.',
     'text-video':
-      'Tính năng cốt lõi: mô tả góc máy (drone, close-up), ánh sáng điện ảnh, slow motion... Veo sinh video có âm thanh gốc (thoại, nhạc nền theo prompt).',
+      'Biến ý tưởng thành video AI. Mô tả nội dung, chọn thiết lập và bắt đầu sáng tạo.',
     'image-video':
       'Một ảnh → video: khung đầu; tab Image/Start-End: tùy chọn ảnh cuối để nội suy cảnh. Clip ~8s tùy model.',
     ingredients:
@@ -2180,7 +2437,7 @@ export default function App() {
         </div>
       </aside>
 
-      <div className="main">
+      <div className={`main ${section === 'text-video' ? 'main--text-video' : ''}`}>
         <header className="main-header">
           <div className="main-header-row">
             <div className="main-header-actions">
@@ -2263,20 +2520,16 @@ export default function App() {
                     <button type="button" className={`tab ${section === 'text-video' ? 'active' : ''}`} onClick={() => setSection('text-video')}>
                       Text to Video
                     </button>
-                    {section !== 'text-video' && (
-                      <>
-                        <button
-                          type="button"
-                          className={`tab ${section === 'image-video' || section === 'auto-flow' ? 'active' : ''}`}
-                          onClick={() => setSection('image-video')}
-                        >
-                          Ảnh → Video
-                        </button>
-                        <button type="button" className={`tab ${section === 'ingredients' ? 'active' : ''}`} onClick={() => setSection('ingredients')}>
-                          Đầu / cuối + Ingredients
-                        </button>
-                      </>
-                    )}
+                    <button
+                      type="button"
+                      className={`tab ${section === 'image-video' || section === 'auto-flow' ? 'active' : ''}`}
+                      onClick={() => setSection('image-video')}
+                    >
+                      Ảnh → Video
+                    </button>
+                    <button type="button" className={`tab ${section === 'ingredients' ? 'active' : ''}`} onClick={() => setSection('ingredients')}>
+                      Đầu / cuối + Ingredients
+                    </button>
                     <button
                       type="button"
                       className={`tab ${section === 'video-split-merge' ? 'active' : ''}`}
@@ -2315,6 +2568,7 @@ export default function App() {
                       setDurationSec={setDurationSec}
                       aspectRatio={aspectRatio}
                       setAspectRatio={setAspectRatio}
+                      resolution={resolution}
                       qualityPreset={model === 'wan-gpu' ? wanQualityPreset : qualityPreset}
                       setQualityPreset={(next) => {
                         if (model === 'wan-gpu') {
@@ -2323,12 +2577,32 @@ export default function App() {
                         }
                         setQualityPreset(next);
                         const preset = QUALITY_PRESETS.find((q) => q.id === next);
-                        if (preset) setResolution(preset.resolution);
+                        if (preset) {
+                          setResolution(preset.resolution);
+                          if (preset.resolution === '1080p' || preset.resolution === '4k') {
+                            setDurationSec(8);
+                          }
+                        }
                       }}
-                      qualityPresets={model === 'wan-gpu' ? WAN_QUALITY_PRESETS : QUALITY_PRESETS}
+                      qualityPresets={
+                        model === 'wan-gpu'
+                          ? WAN_QUALITY_PRESETS
+                          : model === 'veo-3.1-lite-generate-preview'
+                            ? QUALITY_PRESETS.filter((q) => q.resolution !== '4k')
+                            : QUALITY_PRESETS
+                      }
                       model={model}
-                      setModel={setModel}
+                      setModel={handleModelChange}
                       models={MODELS}
+                      wanEnabled={wanEnabled}
+                      vbeeReady={vbeeReady}
+                      creditSummary={creditSummary}
+                      hasGeminiKey={effectiveHasGeminiKey}
+                      preferUltraProfile={Boolean(videoPrefs?.preferUltraProfile && videoPrefs?.preferredProfileSlug)}
+                      onOpenSettingsApi={() => {
+                        setSettingsTab('api');
+                        setSection('settings');
+                      }}
                       language={language}
                       setLanguage={setLanguage}
                       languages={LANGUAGES}
@@ -2345,13 +2619,14 @@ export default function App() {
                         setVoicePickerQ('');
                         setVoicePickerOpen(true);
                       }}
+                      onClearVoice={clearVoicePick}
                       textVideoSceneInput={textVideoSceneInput}
                       setTextVideoSceneInput={setTextVideoSceneInput}
                       textVideoSceneMax={TEXT_VIDEO_SCENE_COUNT_MAX}
-                      outputDir={outputDir}
-                      setOutputDir={(v) => {
-                        videoDirHandleRef.current = null;
-                        setOutputDir(v);
+                      outputDir={outputDir || autoSavePrefs.folderLabel || ''}
+                      autoSaveEnabled={Boolean(autoSavePrefs.enabled)}
+                      onToggleAutoSave={(nextEnabled) => {
+                        setAutoSavePrefs((prev) => saveAutoSavePrefs({ ...prev, enabled: nextEnabled }));
                       }}
                       onPickOutputDir={() => pickDirectoryPath(setOutputDir, videoDirHandleRef)}
                       advancedOpen={textVideoAdvancedOpen}
@@ -2361,15 +2636,20 @@ export default function App() {
                       onCancel={cancelGeneration}
                       onCreate={() => runGeneration()}
                       canCreate={
-                        model === 'wan-gpu' ||
-                        Boolean(effectiveHasGeminiKey) ||
-                        Boolean(videoPrefs?.preferUltraProfile && videoPrefs?.preferredProfileSlug)
+                        model === 'wan-gpu'
+                          ? wanEnabled
+                          : Boolean(effectiveHasGeminiKey) ||
+                            Boolean(videoPrefs?.preferUltraProfile && videoPrefs?.preferredProfileSlug)
                       }
                       progressPct={progressPct}
                       progressStage={progressStage}
                       lastApiSourceLabel={lastApiSourceLabel}
                       runError={runError}
                       aspects={ASPECTS}
+                      latestVideo={savedVideos[0] || null}
+                      onOpenPreview={(item) => setActivePreview({ id: item.id, src: item.src, name: item.name })}
+                      onDownloadVideo={downloadSavedVideo}
+                      onJumpToResults={() => setTextVideoFocusVideosNonce((n) => n + 1)}
                     />
                   ) : (
                   <>
@@ -2583,44 +2863,6 @@ export default function App() {
                   </div>
                   {runError && <div className="flow-error">{runError}</div>}
 
-                  {section === 'text-video' && (
-                    <div
-                      style={{
-                        marginTop: '0.65rem',
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'flex-end',
-                        gap: '0.75rem',
-                      }}
-                    >
-                      <div className="field text-video-scene-field" style={{ flex: '0 0 auto' }}>
-                        <label htmlFor="text-video-scene-num">Phân cảnh (~8s/cảnh)</label>
-                        <div className="text-video-scene-wrap">
-                          <input
-                            id="text-video-scene-num"
-                            className="text-video-scene-num"
-                            type="number"
-                            min={1}
-                            step={1}
-                            inputMode="numeric"
-                            autoComplete="off"
-                            title="Gõ số phân cảnh hoặc dùng mũi tên lên/xuống; rời ô sẽ chuẩn hoá 1–30 cảnh."
-                            value={textVideoSceneInput}
-                            onChange={(e) => setTextVideoSceneInput(e.target.value)}
-                            onBlur={() => {
-                              const x = Number.parseInt(String(textVideoSceneInput).trim(), 10);
-                              if (!Number.isFinite(x) || x < 1) {
-                                setTextVideoSceneInput('1');
-                                return;
-                              }
-                              setTextVideoSceneInput(String(Math.min(TEXT_VIDEO_SCENE_COUNT_MAX, Math.max(1, x))));
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   <div className="row">
                     <div className="field">
                       <label>Tỷ lệ khung hình</label>
@@ -2832,6 +3074,7 @@ export default function App() {
                       onDelete={deleteSavedVideo}
                       onUpdateScenePrompt={handleTextVideoScenePromptUpdate}
                       onBulkReplacePrompts={handleTextVideoBulkPromptReplace}
+                      onRegenerateScene={regenerateTextVideoScene}
                     />
                   )}
                     </>

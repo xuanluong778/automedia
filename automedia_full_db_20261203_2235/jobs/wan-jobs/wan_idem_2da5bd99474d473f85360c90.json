@@ -1,0 +1,27 @@
+{
+  "id": "wan:idem_2da5bd99474d473f85360c90",
+  "provider": "wan",
+  "status": "failed",
+  "progress": 0,
+  "done": true,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic, gentle ripples, high detail",
+  "mode": "text",
+  "createdAt": "2026-09-17T09:52:48.414Z",
+  "updatedAt": "2026-09-17T09:53:05.686Z",
+  "videoUri": null,
+  "error": "RunPod không nhận job: HTTP 409",
+  "idempotencyKeyHash": "2da5bd99474d473f",
+  "meta": {
+    "aspectRatio": "16:9",
+    "durationSeconds": 5,
+    "language": null,
+    "seed": 42,
+    "steps": 20,
+    "fast_infer": false,
+    "profile": true,
+    "frameNum": 121,
+    "size": "1280*704"
+  },
+  "_submitAt": 1789638769251,
+  "upstreamError": "RunPod không nhận job: HTTP 409"
+}

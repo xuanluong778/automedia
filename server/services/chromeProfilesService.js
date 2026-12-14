@@ -284,6 +284,15 @@ export function chromePortableProfileExists(userId, slug) {
   return Boolean(row?.ok);
 }
 
+function safeDecryptField(val) {
+  if (!val) return '';
+  try {
+    return decryptString(val);
+  } catch {
+    return '';
+  }
+}
+
 export function getDecryptedChromePortableProfileKeys(userId, slug) {
   if (!userId || !slug) return { geminiApiKey: '', grokApiKey: '', grokBaseUrl: '', openAiApiKey: '' };
   const db = openDb();
@@ -293,10 +302,10 @@ export function getDecryptedChromePortableProfileKeys(userId, slug) {
     .get(userId, slug);
   if (!r) return { geminiApiKey: '', grokApiKey: '', grokBaseUrl: '', openAiApiKey: '' };
   return {
-    geminiApiKey: r.gemini_ct ? decryptString(r.gemini_ct) : '',
-    grokApiKey: r.grok_ct ? decryptString(r.grok_ct) : '',
+    geminiApiKey: safeDecryptField(r.gemini_ct),
+    grokApiKey: safeDecryptField(r.grok_ct),
     grokBaseUrl: typeof r.grok_base_url === 'string' ? r.grok_base_url.trim() : '',
-    openAiApiKey: r.openai_ct ? decryptString(r.openai_ct) : '',
+    openAiApiKey: safeDecryptField(r.openai_ct),
   };
 }
 

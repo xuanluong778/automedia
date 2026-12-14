@@ -137,15 +137,25 @@ export function clearUserApiKeys(userId) {
   return { hasGemini: false, hasGrok: false, hasOpenAi: false, hasGrokBaseUrl: false };
 }
 
+function safeDecryptString(payloadB64) {
+  if (!payloadB64) return '';
+  getMasterKey();
+  try {
+    return decryptString(payloadB64);
+  } catch {
+    return '';
+  }
+}
+
 export function getDecryptedUserKeys(userId) {
   const db = openDb();
   const r = db.prepare('SELECT gemini_ct, grok_ct, grok_base_url, openai_ct FROM user_api_keys WHERE user_id = ?').get(userId);
   if (!r) return { geminiApiKey: '', grokApiKey: '', grokBaseUrl: '', openAiApiKey: '' };
   return {
-    geminiApiKey: r.gemini_ct ? decryptString(r.gemini_ct) : '',
-    grokApiKey: r.grok_ct ? decryptString(r.grok_ct) : '',
+    geminiApiKey: safeDecryptString(r.gemini_ct),
+    grokApiKey: safeDecryptString(r.grok_ct),
     grokBaseUrl: typeof r.grok_base_url === 'string' ? r.grok_base_url.trim() : '',
-    openAiApiKey: r.openai_ct ? decryptString(r.openai_ct) : '',
+    openAiApiKey: safeDecryptString(r.openai_ct),
   };
 }
 

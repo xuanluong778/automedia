@@ -45,6 +45,7 @@ import { findUserById } from './services/userStore.js';
 import { getUserVideoPreferences } from './services/videoPreferenceService.js';
 import { getEffectiveProxyUrlFromReq, getProxyDispatcher } from './services/proxyService.js';
 import { wanMediaFile } from './videoProviders/wan.js';
+import { clampVeoDurationSeconds } from './videoProviders/veo.js';
 import {
   createVideoProvidersRouter,
   getProvider,
@@ -246,7 +247,7 @@ export async function createApp() {
   app.use('/api/youtube-seo', requireAuth, createYoutubeSeoRouter({ getApiKey, getOpenAiKey, getOpenAiBaseUrl }));
 
   app.use('/api/vbee', requireAuth, createVbeeRouter());
-  app.use('/api/text-video', requireAuth, createTextVideoFinalizeRouter());
+  app.use('/api/text-video', requireAuth, createTextVideoFinalizeRouter({ getApiKey }));
 
   app.use('/api/product', requireAuth, createProductRouter());
 
@@ -401,21 +402,25 @@ export async function createApp() {
         ...rest
       } = req.body;
 
+      const effectiveResolution =
+        String(model || '').toLowerCase().includes('lite') && String(resolution || '').toLowerCase() === '4k'
+          ? '1080p'
+          : resolution;
       const instance = buildVeoInstance(rest);
       const parameters = {};
       if (aspectRatio) parameters.aspectRatio = aspectRatio;
-      if (resolution) parameters.resolution = resolution;
+      if (effectiveResolution) parameters.resolution = effectiveResolution;
       const useRefs = Boolean(instance?.referenceImages?.length);
       const useStartImage = Boolean(instance?.image);
 
       /**
-       * Veo có thêm constraints theo độ phân giải và khi dùng reference images.
-       * Theo tài liệu: với reference images / 1080p / 4k thường cần durationSeconds = 8 (giây).
+       * Veo 3.1 API chỉ nhận durationSeconds ∈ {4, 6, 8}; với 1080p / 4k / ảnh tham chiếu bắt buộc 8s.
        */
-      let durationSeconds = normalizeDurationSeconds(durationSecondsRaw);
-      if (durationSeconds === undefined && (useRefs || useStartImage || resolution === '1080p' || resolution === '4k')) {
-        durationSeconds = 8;
-      }
+      const durationSeconds = clampVeoDurationSeconds(durationSecondsRaw, {
+        resolution: effectiveResolution,
+        hasImage: useStartImage,
+        hasRefs: useRefs,
+      });
       if (durationSeconds !== undefined) {
         parameters.durationSeconds = durationSeconds;
       }

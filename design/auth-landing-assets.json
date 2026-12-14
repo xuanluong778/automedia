@@ -1,0 +1,27 @@
+{
+  "generator": "Built-in image_gen tool",
+  "reference": "Approved AutoMedia login mockup from this design session",
+  "encoding": "WebP, quality 88; original alpha retained on hero; thumbnail width 840px",
+  "assets": [
+    {
+      "file": "public/images/auth/hero.webp",
+      "generatedSource": "exec-93b001d7-0113-4e3c-b62f-9a9249b481a4.png",
+      "prompt": "Use case: background-extraction / identity-preserve. The attached image is the approved AutoMedia WEBSITE MOCKUP. Produce ONLY the reusable main hero 3D artwork from its upper-left area as an isolated high-resolution transparent PNG asset. Preserve the same appealing Vietnamese young woman with dark bob hair, silver-blue headphones, pale lavender jacket with subtle A monogram, expressive smile, presenting a luminous cyan-blue play tile above her hands; preserve the winding blue glass film ribbon behind her and the two floating glass video frames on her right showing a lush mountain lake and a warm stylized animated female character scene. Reconstruct any artwork hidden by webpage typography so the result is clean. Beautiful premium detailed 3D rendering exactly consistent with the reference character and lighting. Wide landscape composition around 1500x1000, character centered somewhat right, film ribbon extending left, video frames upper right, waist-up body reaches bottom, no awkward clipped head/hands. Keep all major elements within the canvas. Genuine transparent alpha background all around the sculpture; soft blue glow can have partial alpha. No website, no navigation, no background rectangle, no headline, no captions, no feature labels, no icons row, no form, no embedded readable text, no watermark. This will be placed over a navy-blue HTML hero background, so white fringes must be avoided. This is a clean standalone artwork asset, not another UI screenshot."
+    },
+    {
+      "file": "public/images/auth/text-video.webp",
+      "generatedSource": "exec-2c4d4d1e-84f1-4233-ba66-8435244d1a71.png",
+      "prompt": "Use case: precise-object-edit. From the attached approved AutoMedia mockup, recreate ONLY the 3D thumbnail artwork in the bottom-left Text to Video feature card as a standalone landscape 16:9 image. No card shell or text or webpage. A beautifully detailed retro-cinematic 3D movie camera with two metallic silver-blue film reels on the left, sculptural translucent blue film ribbon curving behind, and a large dimensional glowing translucent blue play tile on the right. Premium physically rendered materials, silver, royal blue, cyan, soft lavender, luminous clean pale blue studio background, gentle studio shadows, consistent with the supplied reference. Compose to fill a wide feature thumbnail with safe margins, camera and play button clear at small size. No letters, no captions, no logo, no watermark, no surrounding UI. One complete reusable artwork image."
+    },
+    {
+      "file": "public/images/auth/image-video.webp",
+      "generatedSource": "exec-2382ae5a-0cda-4e1f-9d3c-bb70218f83e7.png",
+      "prompt": "Use case: precise-object-edit. From the attached approved AutoMedia mockup, recreate ONLY the 3D thumbnail artwork in the bottom-center Image to Video feature card as one standalone landscape 16:9 image. No card shell or text or webpage. Layered dimensional floating glossy glass picture frames displaying a richly detailed cinematic lush green mountain lake and peaks, spilling softly into fluffy sculptural clouds around the lower edge, tiny warm light trail at upper right. Premium clean 3D render, brilliant yet elegant sky blue, cyan, pale ice blue, realistic nature within the sculptural glass frames, soft clean light-blue studio background. Match the approved reference closely. All artwork inside frame with safe margins. No letters, no captions, no UI labels, no logo, no watermark."
+    },
+    {
+      "file": "public/images/auth/prompt-studio.webp",
+      "generatedSource": "exec-980c4d21-657e-4b8c-8530-92586ae06133.png",
+      "prompt": "Use case: precise-object-edit. From the attached approved AutoMedia mockup, recreate ONLY the 3D thumbnail artwork in the bottom-right Prompt Studio feature card as one standalone landscape 16:9 image. No card shell or text or webpage. Three sculptural layered lavender glass storyboard panels arranged as a gentle perspective fan, a small lavender film clapperboard behind on the left, a translucent play tile behind, three visual storyboard mini-scenes inside panels (mountain landscape, female character portrait, running silhouette), neutral abstract lines below indicating copy but NO readable letters or words. Beautiful dimensional soft purple and ice-blue materials, polished edges, premium realistic studio shadows, clean lavender gradient background. Closely match the reference composition and understated high-quality 3D style. Safe margins. No captions, no logo, no watermark, no surrounding UI."
+    }
+  ]
+}

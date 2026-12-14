@@ -51,11 +51,18 @@ async function readSessionUser(req) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function isCookieSecure() {
+  const override = String(process.env.COOKIE_SECURE || '').trim().toLowerCase();
+  if (override === 'false' || override === '0') return false;
+  if (override === 'true' || override === '1') return true;
+  return process.env.NODE_ENV === 'production';
+}
+
 function cookieOptions() {
   const maxAge = Math.round(Number(process.env.JWT_COOKIE_DAYS || 7) * 24 * 3600 * 1000);
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
     sameSite: 'lax',
     path: '/',
     maxAge,
@@ -267,7 +274,7 @@ export function createAuthRouter() {
   router.post('/logout', (_req, res) => {
     res.clearCookie(AUTH_COOKIE_NAME, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isCookieSecure(),
       sameSite: 'lax',
       path: '/',
     });

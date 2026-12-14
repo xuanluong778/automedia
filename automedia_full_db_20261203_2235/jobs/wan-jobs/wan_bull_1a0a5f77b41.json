@@ -1,0 +1,11 @@
+{
+  "id": "wan:bull_1a0a5f77b41",
+  "provider": "wan",
+  "status": "succeeded",
+  "progress": 100,
+  "done": true,
+  "videoUri": "http://127.0.0.1:41163/v1/videos/wan%3Abull_1a0a5f77b41/content",
+  "error": null,
+  "upstreamJobId": "wan:bull_1a0a5f77b41",
+  "updatedAt": "2026-09-15T16:47:35.046Z"
+}

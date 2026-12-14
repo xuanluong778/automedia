@@ -6,6 +6,8 @@ node_modules
 dist
 data
 backups
+automedia_full_db_*
+*.zip
 desktop
 desktop-updates
 downloads

@@ -1,0 +1,26 @@
+{
+  "id": "wan:bull_1a0a5ffeef7",
+  "provider": "wan",
+  "status": "completed",
+  "progress": 100,
+  "done": true,
+  "videoUri": "http://127.0.0.1:39329/v1/videos/wan%3Abull_1a0a5ffeef7/content",
+  "error": null,
+  "metadata": {
+    "model": "mock",
+    "engine": "mock",
+    "gpu": null,
+    "vramPeakGb": null,
+    "resolution": "1280x704",
+    "fps": 25,
+    "frames": 25,
+    "seed": null,
+    "steps": null,
+    "inferenceTime": 1.786,
+    "totalTime": 1.786,
+    "fileSize": 13092,
+    "mode": "t2v"
+  },
+  "upstreamJobId": "wan:bull_1a0a5ffeef7",
+  "updatedAt": "2026-09-15T16:56:50.525Z"
+}

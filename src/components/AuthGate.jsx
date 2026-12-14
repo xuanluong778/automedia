@@ -7,12 +7,11 @@ import {
   requestOtpEmail,
   verifyOtpLogin,
 } from '../authClient.js';
-import DesktopDownloadButton from './DesktopDownloadButton.jsx';
 import DesktopUpdateBadge from './DesktopUpdateBadge.jsx';
 import DesktopUpdateBanner from './DesktopUpdateBanner.jsx';
 import AuthGateForm from './AuthGateForm.jsx';
-import PricingPage from './PricingPage.jsx';
-import { DESKTOP_PLATFORM_HINT, DESKTOP_VERSION_LABEL, isAutoMediaDesktopApp } from '../desktopDownload.js';
+import AuthLanding from './AuthLanding.jsx';
+import { isAutoMediaDesktopApp } from '../desktopDownload.js';
 
 function mapOAuthErr(code) {
   switch (code) {
@@ -220,70 +219,13 @@ export default function AuthGate({ onLoggedIn }) {
     );
   }
 
-  // ——— Browser web: keep marketing download CTAs ———
   return (
-    <div className="auth-gate-shell auth-gate-shell--marketing">
-      <header className="auth-topbar">
-        <div className="auth-topbar-brand">
-          <span className="auth-topbar-mark">AutoMedia</span>
-          <span className="auth-topbar-sub">Tạo video AI</span>
-        </div>
-        <div className="auth-topbar-nav">
-          <button
-            type="button"
-            className={`auth-topbar-link ${view === 'pricing' ? 'is-active' : ''}`}
-            onClick={goPricing}
-          >
-            Bảng giá
-          </button>
-          <button
-            type="button"
-            className={`auth-topbar-link ${view === 'auth' ? 'is-active' : ''}`}
-            onClick={goAuth}
-          >
-            Đăng nhập
-          </button>
-          <DesktopDownloadButton variant="header" />
-        </div>
-      </header>
-
-      {view === 'pricing' ? (
-        <div className="auth-pricing-wrap">
-          <PricingPage
-            isAuthenticated={false}
-            embedMode="auth"
-            onAuthCta={({ mode: m }) => {
-              setMode(m === 'register' ? 'register' : 'login');
-              goAuth();
-            }}
-          />
-        </div>
-      ) : (
-        <>
-          <section className="auth-hero" aria-label="Tải AutoMedia Desktop">
-            <p className="auth-hero-eyebrow">AutoMedia Desktop</p>
-            <h1 className="auth-hero-title">Tạo video AI nhanh hơn trên Windows</h1>
-            <p className="auth-hero-lead">
-              Ứng dụng desktop đồng bộ với tài khoản web — lưu video trực tiếp vào thư mục bạn chọn.
-            </p>
-            <DesktopDownloadButton variant="hero" />
-          </section>
-
-          <div
-            ref={authPanelRef}
-            className="panel auth-gate-panel"
-          >
-            <h2 style={{ marginTop: 0 }}>Đăng nhập AutoMedia</h2>
-            <p className="hint" style={{ marginTop: 0 }}>
-              Bạn cần tài khoản để gọi Flow và Veo. Cookie phiên đăng nhập được lưu an toàn (httpOnly).
-            </p>
-            <p className="hint auth-gate-desktop-hint">
-              {DESKTOP_PLATFORM_HINT} · Phiên bản {DESKTOP_VERSION_LABEL}
-            </p>
-            <AuthGateForm {...formProps} variant="web" />
-          </div>
-        </>
-      )}
-    </div>
+    <AuthLanding
+      view={view}
+      onPricing={goPricing}
+      onAuth={goAuth}
+      authPanelRef={authPanelRef}
+      formProps={formProps}
+    />
   );
 }

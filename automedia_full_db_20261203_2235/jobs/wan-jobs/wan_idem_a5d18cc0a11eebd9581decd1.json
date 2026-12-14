@@ -1,0 +1,16 @@
+{
+  "id": "wan:idem_a5d18cc0a11eebd9581decd1",
+  "provider": "wan",
+  "status": "succeeded",
+  "progress": 100,
+  "done": true,
+  "prompt": "AutoMedia GPU mock e2e scene",
+  "mode": "text",
+  "createdAt": "2026-09-15T16:47:34.322Z",
+  "updatedAt": "2026-09-15T16:47:34.751Z",
+  "videoUri": "http://127.0.0.1:41163/v1/videos/wan%3Aidem_a5d18cc0a11eebd9581decd1/content",
+  "error": null,
+  "idempotencyKeyHash": "a5d18cc0a11eebd9",
+  "meta": {},
+  "upstreamJobId": "wan:idem_a5d18cc0a11eebd9581decd1"
+}

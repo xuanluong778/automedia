@@ -1,0 +1,37 @@
+{
+  "id": "wan:idem_cff30114bd294decddac2298",
+  "provider": "wan",
+  "status": "generating",
+  "progress": 26,
+  "done": false,
+  "prompt": "Style: High-End 3D Commercial Animation (Unreal Engine 5). Single cohesive cinematic world; one film LUT and contrast curve for the entire run; no genre or decade hop. Execution binders: aspect 9:16, ~8s beats, humor r… Anatomy: Photorealistic human anatomy with realistic proportions, natural body structure, realistic skin texture. Face: Photorealistic human face with natural eyes, natural mouth, realistic skin detail and facial features. Composition: 35–50mm equivalent lens family; stable horizon; motivated blocking; no unmotivated handheld shake. Soft key with controlled rim; consistent color temperature and shadow density across every scene. Motivated camera moves only; match on action; no random whip-pan or speed ramp unless SCENE_FUNCTION demands one clear beat. Environment: Một nam thanh niên trẻ đang đứng trước bảng hiệu dự án bất động sản cũ nát, bong tróc từng mảng. Các thông tin quan trọng trên bảng hiệu bị che khuất hoặc mờ nhòe, gây khó hiểu và khó đọc. Thước laser đo phòng Continuity geography and production design; same materials palette; no random location redesign between scenes. Dialogue (Voice: Young Male, Tone: Playful, Speed: Normal): \"Sao cái bảng hiệu này cũ nát vậy? Thông tin dự án mập mờ quá, không rõ ràng gì cả!\" Negative: AI must not invent new lens pack, new LUT, new aspect, new film stock, or new lighting scheme; no text watermark; no burned-in subtitles; không nói tục; style drift, inconsistent character look, random outfit change, text watermark, subtitles burned-in, low resolution, blur, banding, duplicate faces, morphing artifacts; no disney/pixar cartoon; no animated big head; no illustration; no anime; no stylized face;\n\n---\nPhân cảnh 3/4 (clip ~8 giây; cùng một câu chuyện). Mô tả cụ thể chuyển động và hình ảnh chỉ cho đoạn này, thống nhất với prompt tổng ở trên.\n\n[Consistency] Same character identity, wardrobe, and location continuity across all scenes.",
+  "mode": "text",
+  "createdAt": "2026-09-17T04:11:58.409Z",
+  "updatedAt": "2026-09-17T04:14:13.961Z",
+  "videoUri": null,
+  "error": null,
+  "idempotencyKeyHash": "cff30114bd294dec",
+  "meta": {
+    "aspectRatio": "9:16",
+    "resolution": "720p",
+    "model": "wan-gpu",
+    "durationSeconds": 10,
+    "language": "vi",
+    "seed": 44,
+    "steps": 14,
+    "segmentPlan": {
+      "segmentCount": 2,
+      "segmentIndex": 0,
+      "framesPerSegment": 121,
+      "segmentPaths": [],
+      "targetDurationSec": 10
+    },
+    "frameNum": 242,
+    "size": "704*1280"
+  },
+  "stage": "generating",
+  "upstream": "runpod",
+  "upstreamJobId": "69379a23-c0aa-4e18-88af-4a9617f52713-e1",
+  "runpodStatus": "IN_PROGRESS",
+  "_progressStartedAt": 1789618352753
+}

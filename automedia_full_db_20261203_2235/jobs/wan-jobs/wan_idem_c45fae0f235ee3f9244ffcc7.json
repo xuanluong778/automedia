@@ -1,0 +1,48 @@
+{
+  "id": "wan:idem_c45fae0f235ee3f9244ffcc7",
+  "provider": "wan",
+  "status": "completed",
+  "progress": 100,
+  "done": true,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic, gentle ripples",
+  "mode": "text",
+  "createdAt": "2026-09-16T17:17:07.990Z",
+  "updatedAt": "2026-09-16T17:32:31.478Z",
+  "videoUri": "wan-media://wan:idem_c45fae0f235ee3f9244ffcc7",
+  "error": null,
+  "idempotencyKeyHash": "c45fae0f235ee3f9",
+  "meta": {
+    "aspectRatio": "16:9",
+    "durationSeconds": 5,
+    "language": null,
+    "seed": 42,
+    "steps": 20,
+    "frameNum": 121,
+    "size": "1280*704"
+  },
+  "upstream": "runpod",
+  "upstreamJobId": "af6e3422-0554-4dea-bfc3-763d5a01271d-e1",
+  "runpodStatus": "COMPLETED",
+  "stage": "completed",
+  "outputPath": "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_c45fae0f235ee3f9244ffcc7.mp4",
+  "metadata": {
+    "model": "Wan2.2-TI2V-5B",
+    "engine": "wan",
+    "fileSize": 7466976,
+    "durationSec": 5.041667,
+    "inferenceTimeSec": 538.912,
+    "mode": "t2v",
+    "ok": true,
+    "seed": 42,
+    "size": "1280*704",
+    "steps": 20,
+    "vramPeakGb": 0,
+    "cuda": {
+      "cuda": true,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vramGb": 23.52
+    },
+    "wallSec": 601.994,
+    "frameNum": 121
+  }
+}

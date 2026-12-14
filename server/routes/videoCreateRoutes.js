@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { buildVeoInstance, veoPredictLongRunning } from '../services/veoService.js';
+import { clampVeoDurationSeconds } from '../videoProviders/veo.js';
 import { getUserVideoPreferences } from '../services/videoPreferenceService.js';
 import { listChromePortableProfiles } from '../services/chromeProfilesService.js';
 
@@ -120,14 +121,20 @@ export function createVideoCreateRouter({ getApiKey }) {
       const apiKey = getApiKey(req);
       const { model = 'veo-3.1-generate-preview', aspectRatio, resolution, durationSeconds, personGeneration, ...rest } =
         req.body || {};
+      const effectiveResolution =
+        String(model || '').toLowerCase().includes('lite') && String(resolution || '').toLowerCase() === '4k'
+          ? '1080p'
+          : resolution;
       const instance = buildVeoInstance(rest);
       const parameters = {};
       if (aspectRatio) parameters.aspectRatio = aspectRatio;
-      if (resolution) parameters.resolution = resolution;
-      if (durationSeconds !== undefined && durationSeconds !== null && durationSeconds !== '') {
-        const n = typeof durationSeconds === 'number' ? durationSeconds : Number(String(durationSeconds).trim());
-        if (Number.isFinite(n)) parameters.durationSeconds = n;
-      }
+      if (effectiveResolution) parameters.resolution = effectiveResolution;
+      const clampedDuration = clampVeoDurationSeconds(durationSeconds, {
+        resolution: effectiveResolution,
+        hasImage: Boolean(instance?.image),
+        hasRefs: Boolean(instance?.referenceImages?.length),
+      });
+      if (clampedDuration !== undefined) parameters.durationSeconds = clampedDuration;
       if (personGeneration) parameters.personGeneration = personGeneration;
       const proxyUrl = getEffectiveProxyUrlFromReq(req);
       const operationName = await veoPredictLongRunning(apiKey, model, instance, parameters, { proxyUrl });

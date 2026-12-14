@@ -1,0 +1,69 @@
+{
+  "id": "wan:idem_930a987d5325d8cab8e7032c",
+  "provider": "wan",
+  "status": "completed",
+  "progress": 100,
+  "done": true,
+  "prompt": "[Phong cách video: Điện ảnh người thật]\nCreate a premium cinematic real-estate commercial, vertical 9:16, approximately 10 seconds.\n\nSTYLE:\nHigh-end photorealistic 3D commercial, Unreal Engine 5 quality. Realistic human anatomy, natural facial proportions, realistic Vietnamese male character, realistic skin, eyes and mouth. Premium advertising cinematography, consistent character, outfit, lighting, environment and color grade throughout the entire video.\n\nSCENE:\nA stylish young Vietnamese man in a black polo shirt stands in front of an old real-estate project billboard. The billboard is faded, cracked and peeling; important project information is visually unclear.\n\n0–3s — PROBLEM:\nMedium shot, 35mm lens. The man looks at the damaged billboard, confused and disappointed. He touches a peeling corner, and a piece falls off naturally. Slow cinematic push-in.\n\nHe speaks naturally in Vietnamese:\n“Sao bảng hiệu dự án cũ và khó hiểu thế này?”\n\n3–6s — TRANSFORMATION:\nHe makes one playful hand gesture toward the billboard. A premium transformation begins: the damaged surface rebuilds smoothly from left to right with elegant architectural light streaks and subtle particles. No cartoon effects.\n\nCamera gently orbits around him while maintaining spatial continuity.\n\n6–10s — PREMIUM REVEAL:\nThe transformation finishes. The billboard is now modern, luxurious, clean and professionally illuminated. The man smiles with impressed surprise and looks toward camera.\n\nHe says:\n“Rõ ràng, chuyên nghiệp thế này mới đáng tin chứ!”\n\nFinish with a cinematic hero shot of the man and the upgraded billboard, subtle depth of field and premium commercial lighting.\n\nAUDIO:\nNatural young Vietnamese male voice, playful and confident, normal speaking speed. Clear synchronized dialogue, accurate lip sync. Add subtle ambient city sound, peeling-board sound effect, elegant transformation whoosh and a soft premium cinematic music bed. Dialogue must remain clearly audible above music.\n\nCAMERA:\n35–50mm equivalent lenses, stable horizon, smooth dolly/orbit movement, motivated camera motion only. No random handheld movement, whip pans or unnecessary speed ramps.\n\nLIGHTING:\nSoft cinematic key light, controlled rim light, realistic shadows, consistent color temperature and one premium commercial LUT throughout.\n\nNEGATIVE:\nNo subtitles, no captions, no watermark, no random readable text, no cartoon, no Pixar/Disney style, no anime, no oversized head, no stylized face, no character morphing, no duplicate person, no extra fingers, no outfit change, no location change, no flicker, no blur, no low resolution, no camera shake, no style drift.\n\n---\nPhân cảnh 1/3 (clip ~8 giây; cùng một câu chuyện). Mô tả cụ thể chuyển động và hình ảnh chỉ cho đoạn này, thống nhất với prompt tổng ở trên.\n\n[Consistency] Same character identity, wardrobe, and location continuity across all scenes.",
+  "mode": "text",
+  "createdAt": "2026-09-17T09:34:25.392Z",
+  "updatedAt": "2026-09-17T09:45:06.063Z",
+  "videoUri": "wan-media://wan:idem_930a987d5325d8cab8e7032c",
+  "error": null,
+  "idempotencyKeyHash": "930a987d5325d8ca",
+  "meta": {
+    "aspectRatio": "16:9",
+    "resolution": "720p",
+    "model": "wan-gpu",
+    "durationSeconds": 5,
+    "language": "vi",
+    "seed": 42,
+    "steps": 20,
+    "frameNum": 121,
+    "size": "1280*704"
+  },
+  "_submitAt": 1789637665420,
+  "upstream": "runpod",
+  "upstreamJobId": "d1674875-d0cf-464e-9c94-001a3a482956-e1",
+  "runpodStatus": "COMPLETED",
+  "stage": "completed",
+  "timing": {
+    "QUEUE_MS": 0,
+    "ENCODE_MS": 1829,
+    "MODEL_LOAD_MS": 71143,
+    "SEGMENT_TOTAL_MS": 478794,
+    "TOTAL_MS": 593783,
+    "WAN_INFERENCE_MS": 478794,
+    "wallSec": 593.784
+  },
+  "_progressStartedAt": 1789637709671,
+  "outputPath": "/var/www/automedia_vn_usr/data/www/automedia.vn/data/wan-outputs/wan:idem_930a987d5325d8cab8e7032c.mp4",
+  "metadata": {
+    "model": "Wan2.2-TI2V-5B",
+    "engine": "wan_runtime_warm",
+    "fileSize": 1135652,
+    "durationSec": 5.041667,
+    "MODEL_LOAD_MS": 71143,
+    "WAN_INFERENCE_MS": 478794,
+    "frame_num": 121,
+    "inferenceTimeSec": 478.794,
+    "ok": true,
+    "seed": 42,
+    "size": "1280*704",
+    "steps": 20,
+    "cuda": {
+      "cuda": true,
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vramGb": 23.52
+    },
+    "wallSec": 593.784,
+    "frameNum": 121,
+    "timing": {
+      "ENCODE_MS": 1829,
+      "MODEL_LOAD_MS": 71143,
+      "SEGMENT_TOTAL_MS": 478794,
+      "TOTAL_MS": 593783,
+      "WAN_INFERENCE_MS": 478794
+    }
+  }
+}

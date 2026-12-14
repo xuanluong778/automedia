@@ -1,0 +1,47 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: automedia-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - automedia_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: automedia-web
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8787:8787"
+    env_file:
+      - .env.docker
+    environment:
+      NODE_ENV: production
+      PORT: 8787
+      BIND_HOST: 0.0.0.0
+      COOKIE_SECURE: "false"
+      VEO3PRO_DATA_DIR: /app/data
+      USER_DB_FILE: veo3pro.sqlite
+      FLOW_DATA_DIR: /app/data/flow-jobs
+      FLOW_STORAGE: redis
+      FLOW_USE_QUEUE: "true"
+      FLOW_RUN_WORKERS: "true"
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./data:/app/data
+      - ./downloads:/app/downloads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  automedia_redis_data:

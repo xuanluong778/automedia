@@ -1,0 +1,18 @@
+{
+  "id": "wan:idem_c8e51fe56dd2334d4b7a4897",
+  "provider": "wan",
+  "status": "failed",
+  "progress": 20,
+  "done": true,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic",
+  "mode": "text",
+  "createdAt": "2026-09-16T07:51:32.586Z",
+  "updatedAt": "2026-09-16T07:57:08.773Z",
+  "videoUri": null,
+  "error": "generate_exit_1",
+  "idempotencyKeyHash": "c8e51fe56dd2334d",
+  "meta": {},
+  "upstream": "runpod",
+  "upstreamJobId": "5308f40d-663b-46ae-a0a4-0de97e5999f3-e1",
+  "runpodStatus": "FAILED"
+}

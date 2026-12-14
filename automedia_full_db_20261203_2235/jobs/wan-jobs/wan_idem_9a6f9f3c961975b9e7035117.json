@@ -1,0 +1,16 @@
+{
+  "id": "wan:idem_9a6f9f3c961975b9e7035117",
+  "provider": "wan",
+  "status": "queued",
+  "progress": 0,
+  "done": false,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic",
+  "mode": "text",
+  "createdAt": "2026-09-16T13:14:40.371Z",
+  "updatedAt": "2026-09-16T13:14:41.278Z",
+  "videoUri": null,
+  "error": null,
+  "idempotencyKeyHash": "9a6f9f3c961975b9",
+  "meta": {},
+  "upstreamError": "HTTP 409"
+}

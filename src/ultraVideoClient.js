@@ -11,12 +11,16 @@ async function readJsonSafe(r) {
   }
 }
 
-export async function ultraCreateVideo(prompt) {
+export async function ultraCreateVideo(prompt, extra = {}) {
+  const payload = {
+    prompt,
+    ...(extra && typeof extra === 'object' ? extra : {}),
+  };
   const r = await fetch(`${API}/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     ...cred,
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify(payload),
   });
   const data = await readJsonSafe(r);
   if (!r.ok) throw new Error(data.error || 'Tạo video Ultra thất bại.');

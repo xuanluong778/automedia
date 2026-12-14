@@ -1,0 +1,48 @@
+{
+  "id": "wan:idem_021cbc7b437824195de3f4dc",
+  "provider": "wan",
+  "status": "failed",
+  "progress": 84,
+  "done": true,
+  "prompt": "A red paper boat floating on calm blue water, soft daylight, cinematic, gentle ripples, high detail",
+  "mode": "text",
+  "createdAt": "2026-09-17T04:49:57.297Z",
+  "updatedAt": "2026-09-17T05:14:49.912Z",
+  "videoUri": null,
+  "error": "RunPod completed without a playable MP4",
+  "idempotencyKeyHash": "021cbc7b43782419",
+  "meta": {
+    "aspectRatio": "16:9",
+    "durationSeconds": 10,
+    "language": null,
+    "seed": 42,
+    "steps": 20,
+    "segmentPlan": {
+      "segmentCount": 2,
+      "segmentIndex": 0,
+      "framesPerSegment": 121,
+      "segmentPaths": [],
+      "targetDurationSec": 10,
+      "batched": true
+    },
+    "frameNum": 242,
+    "size": "1280*704"
+  },
+  "stage": "failed",
+  "_submitAt": 1789620597706,
+  "upstream": "runpod",
+  "upstreamJobId": "851a175a-891f-4b45-a40c-92a8ac622061-e1",
+  "runpodStatus": "COMPLETED",
+  "timing": {
+    "QUEUE_MS": 0
+  },
+  "_progressStartedAt": 1789620620066,
+  "oom": false,
+  "failure": {
+    "code": null,
+    "cuda": null,
+    "wallSec": null,
+    "stderr": "",
+    "meta": null
+  }
+}
